@@ -78,7 +78,7 @@ export type ActiveContext = {
 /** Nilai tersimpan: database dulu, cookie sebagai cadangan (dan disalin ke DB bila DB masih kosong). */
 async function stored(key: string): Promise<string | undefined> {
   const fromDb = await getSetting(key);
-  if (fromDb) return fromDb;
+  if (fromDb != null) return fromDb || undefined; // "" = sengaja dikosongkan di DB
   const fromCookie = (await cookies()).get(key)?.value;
   if (fromDb === null && fromCookie) await setSetting(key, fromCookie);
   return fromCookie;

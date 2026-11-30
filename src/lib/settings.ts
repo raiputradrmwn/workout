@@ -14,10 +14,9 @@ export async function getSetting(key: string): Promise<string | null | undefined
   }
 }
 
-export async function setSetting(key: string, value: string | null) {
+export async function setSetting(key: string, value: string) {
   try {
-    if (value == null) await db.setting.deleteMany({ where: { key } });
-    else await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
+    await db.setting.upsert({ where: { key }, create: { key, value }, update: { value } });
   } catch {
     /* tabel belum ada: cookie tetap jadi cadangan */
   }

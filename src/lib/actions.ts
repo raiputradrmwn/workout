@@ -208,7 +208,9 @@ export async function finishTreadmill(
 export async function toggleSkipDay(dateISO: string) {
   const [y, m, d] = dateISO.split("-").map(Number);
   const date = new Date(y, m - 1, d, 12, 0, 0);
-  const existing = await db.skippedDay.findUnique({ where: { date } });
+  // cari per rentang hari: skip lama (sebelum zona WIB) tersimpan di jam berbeda
+  const dayStart = new Date(y, m - 1, d), dayEnd = new Date(y, m - 1, d + 1);
+  const existing = await db.skippedDay.findFirst({ where: { date: { gte: dayStart, lt: dayEnd } } });
   if (existing) {
     await db.skippedDay.delete({ where: { id: existing.id } });
   } else {
@@ -315,7 +317,7 @@ export async function treadmillSuggestion(): Promise<
 export async function savePlan(plan: BlockPlan | null) {
   const jar = await cookies();
   if (!plan) {
-    await setSetting(PLAN_COOKIE, null);
+    await setSetting(PLAN_COOKIE, ""); // "" = sengaja dikosongkan, cookie lama tidak dipakai lagi
     jar.delete(PLAN_COOKIE);
     revalidatePath("/", "layout");
     return;
