@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { startOfToday, TREADMILL_DEFAULT } from "@/lib/schedule";
 import { programById } from "@/lib/programs";
 import { parsePlan, PLAN_COOKIE, serializePlan, type BlockPlan } from "@/lib/block-plan";
+import { setSetting } from "@/lib/settings";
 import {
   ensureExercises,
   ensureProgramDays,
@@ -91,6 +92,7 @@ export async function setProgram(programId: string) {
   const program = programById(programId);
   await ensureProgramDays(program);
   const jar = await cookies();
+  await setSetting(PROGRAM_COOKIE, program.id);
   jar.set(PROGRAM_COOKIE, program.id, {
     path: "/",
     maxAge: 60 * 60 * 24 * 365 * 2,
@@ -313,6 +315,7 @@ export async function treadmillSuggestion(): Promise<
 export async function savePlan(plan: BlockPlan | null) {
   const jar = await cookies();
   if (!plan) {
+    await setSetting(PLAN_COOKIE, null);
     jar.delete(PLAN_COOKIE);
     revalidatePath("/", "layout");
     return;
@@ -322,6 +325,7 @@ export async function savePlan(plan: BlockPlan | null) {
   for (const id of new Set(clean.blocks.map((b) => b.programId))) {
     await ensureProgramDays(programById(id));
   }
+  await setSetting(PLAN_COOKIE, serializePlan(clean));
   jar.set(PLAN_COOKIE, serializePlan(clean), {
     path: "/",
     maxAge: 60 * 60 * 24 * 365 * 2,

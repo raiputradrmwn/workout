@@ -85,3 +85,9 @@ model TreadmillSession {
   distanceKm Float?
   finishedAt DateTime?
 }
+
+model Setting {
+  key       String   @id // "program" | "block-plan": pilihan program tersimpan permanen (bukan cuma cookie)
+  value     String
+  updatedAt DateTime @updatedAt
+}

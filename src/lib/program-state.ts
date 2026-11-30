@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { libraryEntry, toDbRow } from "@/lib/library";
 import { programById, type Program } from "@/lib/programs";
 import { parsePlan, PLAN_COOKIE, slotFor, type BlockPlan, type WeekSlot } from "@/lib/block-plan";
+import { getSetting, setSetting } from "@/lib/settings";
 
 export const PROGRAM_COOKIE = "program";
 
@@ -74,11 +75,19 @@ export type ActiveContext = {
 };
 
 /** Program aktif untuk tanggal tertentu: dari rencana blok kalau ada, kalau tidak dari pilihan tunggal. */
+/** Nilai tersimpan: database dulu, cookie sebagai cadangan (dan disalin ke DB bila DB masih kosong). */
+async function stored(key: string): Promise<string | undefined> {
+  const fromDb = await getSetting(key);
+  if (fromDb) return fromDb;
+  const fromCookie = (await cookies()).get(key)?.value;
+  if (fromDb === null && fromCookie) await setSetting(key, fromCookie);
+  return fromCookie;
+}
+
 export async function getActiveContext(date = new Date()): Promise<ActiveContext> {
-  const jar = await cookies();
-  const plan = parsePlan(jar.get(PLAN_COOKIE)?.value);
+  const plan = parsePlan(await stored(PLAN_COOKIE));
   const hit = plan ? slotFor(plan, date) : null;
-  const program = hit ? hit.slot.program : programById(jar.get(PROGRAM_COOKIE)?.value);
+  const program = hit ? hit.slot.program : programById(await stored(PROGRAM_COOKIE));
   await ensureProgramDays(program);
   return { program, plan, slot: hit?.slot ?? null, finished: hit?.finished ?? false };
 }
@@ -89,6 +98,6 @@ export async function getActiveProgram(date = new Date()): Promise<Program> {
 
 /** Apakah tanggal ini jatuh di minggu deload rencana blok. */
 export async function isDeloadWeek(date: Date): Promise<boolean> {
-  const plan = parsePlan((await cookies()).get(PLAN_COOKIE)?.value);
+  const plan = parsePlan(await stored(PLAN_COOKIE));
   return !!(plan && slotFor(plan, date)?.slot.deload);
 }
