@@ -1,96 +1,58 @@
-import { db } from "@/lib/db";
-import { startOfToday } from "@/lib/schedule";
 import { HistoryList, type HistoryItem } from "@/components/history-list";
+import { PageHeader } from "@/components/page-header";
+import { db } from "@/lib/db";
+import { isoLocal } from "@/lib/schedule";
+import { dayLabel } from "@/lib/programs";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "History" };
+
+const month = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric" });
+const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
 export default async function HistoryPage() {
   const [sessions, treadmills] = await Promise.all([
     db.workoutSession.findMany({
-      where: { OR: [{ finishedAt: { not: null } }, { setLogs: { some: {} } }] },
+      where: { OR: [{ finishedAt: { not: null } }, { setLogs: { some: { done: true } } }] },
       orderBy: { date: "desc" },
-      take: 60,
-      include: { day: true, setLogs: true },
+      take: 120,
+      include: { day: true, setLogs: { where: { done: true } } },
     }),
-    db.treadmillSession.findMany({ orderBy: { date: "desc" }, take: 60 }),
+    db.treadmillSession.findMany({ where: { finishedAt: { not: null } }, orderBy: { date: "desc" }, take: 120 }),
   ]);
 
-  const start7 = new Date(startOfToday().getTime() - 6 * 86400000);
-  const workoutsThisWeek = sessions.filter(
-    (s) => s.finishedAt && s.date >= start7,
-  ).length;
-  const treadmillThisWeek = treadmills.filter(
-    (t) => t.finishedAt && t.date >= start7,
-  ).length;
-  const totalVolume = sessions.reduce(
-    (a, s) =>
-      a +
-      s.setLogs
-        .filter((l) => l.done)
-        .reduce((x, l) => x + (l.weightKg ?? 0) * (l.reps ?? 0), 0),
-    0,
-  );
-
   const items: HistoryItem[] = [
-    ...sessions.map((s) => {
-      const done = s.setLogs.filter((l) => l.done);
-      return {
-        kind: "workout" as const,
-        id: s.id,
-        date: s.date.toISOString(),
-        label: s.day.label,
-        sets: done.length,
-        volume: done.reduce(
-          (a, l) => a + (l.weightKg ?? 0) * (l.reps ?? 0),
-          0,
-        ),
-        finished: !!s.finishedAt,
-      };
-    }),
+    ...sessions.map((s) => ({
+      kind: "workout" as const,
+      id: s.id,
+      at: s.date.getTime(),
+      iso: isoLocal(s.date),
+      month: month.format(s.date),
+      day: day.format(s.date),
+      label: dayLabel(s.day.key, s.day.label),
+      category: s.day.category,
+      sets: s.setLogs.length,
+      volume: s.setLogs.reduce((a, l) => a + (l.weightKg ?? 0) * (l.reps ?? 0), 0),
+      finished: !!s.finishedAt,
+    })),
     ...treadmills.map((t) => ({
       kind: "treadmill" as const,
       id: t.id,
-      date: t.date.toISOString(),
+      at: t.date.getTime(),
+      iso: isoLocal(t.date),
+      month: month.format(t.date),
+      day: day.format(t.date),
       incline: t.incline,
       speed: t.speed,
       minutes: t.minutes,
       distanceKm: t.distanceKm,
-      finished: !!t.finishedAt,
     })),
-  ].sort((a, b) => (a.date < b.date ? 1 : -1));
-
-  const stats = [
-    ["Latihan / 7 hari", workoutsThisWeek],
-    ["Treadmill / 7 hari", treadmillThisWeek],
-    ["Total volume", `${Math.round(totalVolume).toLocaleString("id-ID")} kg`],
-  ] as const;
+  ].sort((a, b) => b.at - a.at);
 
   return (
     <div className="space-y-8">
-      <header className="rise rounded-3xl bg-ink p-6 text-white sm:p-8">
-        <p className="text-sm font-semibold text-volt">
-          Progres
-        </p>
-        <h1 className="display mt-2 text-5xl sm:text-7xl">Riwayat</h1>
-      </header>
-
-      <div className="grid grid-cols-3 gap-3 sm:gap-5">
-        {stats.map(([k, v]) => (
-          <div
-            key={k}
-            className="rounded-sm border bg-card p-4 sm:p-5"
-          >
-            <p className="eyebrow">
-              {k}
-            </p>
-            <p className="mt-1 text-xl font-semibold tabular-nums sm:text-2xl">
-              {v}
-            </p>
-          </div>
-        ))}
-      </div>
-
-      <HistoryList items={items} />
+      <PageHeader title="History">Open a workout to correct its sets</PageHeader>
+      <HistoryList items={items} today={isoLocal(new Date())} />
     </div>
   );
 }

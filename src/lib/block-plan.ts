@@ -85,13 +85,13 @@ export function slotFor(plan: BlockPlan, date: Date): { slot: WeekSlot; finished
 /** Minggu deload: beban ~60%, reps sama, fokus teknik & pemulihan. */
 export function applyDeload(s: Suggestion): Suggestion {
   if (s.weight == null) {
-    return { ...s, kind: "hold", note: "Minggu deload: kerjakan 2 set saja, sisakan banyak tenaga." };
+    return { ...s, kind: "hold", note: "Deload week: do 2 sets and leave plenty in the tank." };
   }
   const w = Math.round((s.weight * 0.6) / 0.5) * 0.5;
   return {
     ...s,
     weight: w,
     kind: "reduce",
-    note: `Minggu deload: ${w} kg (±60%), 2–3 set, gerakan bersih. Minggu depan kembali naik.`,
+    note: `Deload week: ${w} kg (about 60%), 2-3 clean sets. The weight goes back up next week.`,
   };
 }

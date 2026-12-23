@@ -1,14 +1,19 @@
+import { Button } from "@/components/ui/button";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
+import { BlockPlanner } from "@/components/block-planner";
+import { PageHeader } from "@/components/page-header";
+import { ProgramPicker } from "@/components/program-picker";
 import { db } from "@/lib/db";
 import { toggleSkipDay } from "@/lib/actions";
-import { DAY_NAMES_ID, isoLocal, mondayIndex, mondayOf, weekPlan } from "@/lib/schedule";
-import { getActiveContext } from "@/lib/program-state";
-import { BlockPlanner } from "@/components/block-planner";
-import { ProgramPicker } from "@/components/program-picker";
-import { daysPerWeek, SCHEME_INFO, supersetOf } from "@/lib/programs";
+import { DAY_NAMES, isoLocal, mondayIndex, mondayOf, weekPlan } from "@/lib/schedule";
+import { getActiveContext, programSwaps } from "@/lib/program-state";
+import { BodyMap } from "@/components/body-map";
+import { muscleLoad } from "@/lib/muscles";
+import { dayLabel, daysPerWeek, fmtReps, PROGRAMS, SCHEME_INFO, supersetOf } from "@/lib/programs";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Program" };
 
 export default async function PlanPage() {
   const now = new Date();
@@ -16,137 +21,180 @@ export default async function PlanPage() {
   const todayIdx = mondayIndex(now);
   const ctx = await getActiveContext(now);
   const program = ctx.program;
-  const thisMonday = isoLocal(mondayOf(now));
-  const nextMonday = isoLocal(new Date(mondayOf(now).getTime() + 7 * 86400000 + 3600000));
-
   const weekStart = mondayOf(now);
   const weekEnd = new Date(weekStart.getTime() + 7 * 86400000);
-  const [days, skippedRows] = await Promise.all([
+  const [days, skippedRows, sessions, swaps, dayExercises] = await Promise.all([
     db.workoutDay.findMany({
       where: { key: { in: program.days.map((d) => d.key) } },
       include: { exercises: { orderBy: { order: "asc" }, include: { exercise: true } } },
     }),
     db.skippedDay.findMany({ where: { date: { gte: weekStart, lt: weekEnd } } }),
+    db.workoutSession.findMany({
+      where: { date: { gte: weekStart, lt: weekEnd }, setLogs: { some: { done: true } } },
+      select: { date: true, day: { select: { key: true, label: true, category: true } } },
+    }),
+    programSwaps(),
+    db.dayExercise.findMany({ select: { id: true, day: { select: { key: true } }, exercise: { select: { name: true } } } }),
   ]);
+  const swapped = Object.fromEntries(
+    dayExercises.flatMap((d) => (swaps[d.id] ? [[`${d.day.key}:${d.exercise.name}`, swaps[d.id]]] : [])),
+  );
   const byKey = new Map(days.map((d) => [d.key, d]));
-  const skippedSet = new Set(skippedRows.map((r) => isoLocal(r.date)));
-  const plan = weekPlan(now, skippedSet, program);
+  const trained = new Map(sessions.map((s) => [isoLocal(s.date), s.day]));
+  const plan = weekPlan(now, new Set(skippedRows.map((r) => isoLocal(r.date))), program);
   const scheme = SCHEME_INFO[program.scheme];
 
   return (
-    <div className="space-y-8">
-      <header className="rise rounded-3xl bg-ink p-6 text-white sm:p-8">
-        <p className="text-sm font-semibold text-white/60">
-          Program aktif · {daysPerWeek(program)}× seminggu
-          {ctx.slot && !ctx.finished && ` · blok ${ctx.slot.blockIndex + 1}, minggu ${ctx.slot.weekInBlock}/${ctx.slot.blockWeeks}`}
-          {ctx.slot?.deload && " · deload"}
-        </p>
-        <h1 className="display mt-3 text-5xl sm:text-7xl">{program.name}</h1>
-        <p className="mt-3 max-w-2xl text-white/80">{program.summary}</p>
-        <p className="mt-5 max-w-2xl rounded-2xl bg-white/10 p-4 text-sm text-white/85">
-          <span className="font-bold text-volt">{scheme.name}.</span> {scheme.rule}
-        </p>
-      </header>
+    <div className="space-y-12">
+      <div className="space-y-6">
+        <PageHeader title={program.name}>
+          {daysPerWeek(program)} days a week
+          {ctx.slot && !ctx.finished && `, block ${ctx.slot.blockIndex + 1}, week ${ctx.slot.weekInBlock} of ${ctx.slot.blockWeeks}`}
+          {ctx.slot?.deload && ", deload"}. {scheme.rule}
+        </PageHeader>
 
-      {/* ---- pilih program ---- */}
-      <section className="rise [animation-delay:40ms]">
-        <h2 className="display mb-1 text-3xl">Pilih program</h2>
-        <p className="mb-3 text-sm text-muted-foreground">
-          {ctx.plan
-            ? "Rencana blok sedang aktif, jadi program mengikuti blok. Hapus rencana di bawah untuk memilih satu program saja."
-            : "Satu program terus-menerus. Mau ganti-ganti per beberapa minggu? Pakai Rencana blok di bawah."}
-        </p>
-        <ProgramPicker activeId={program.id} locked={!!ctx.plan} />
-      </section>
-
-      {/* ---- rencana blok ---- */}
-      <section className="rise [animation-delay:60ms]">
-        <h2 className="display mb-1 text-3xl">Rencana blok</h2>
-        <p className="mb-3 max-w-2xl text-sm text-muted-foreground">
-          Susun beberapa program berurutan, misalnya PPL 4 minggu, lalu Upper/Lower, lalu 5×5. Tiap
-          blok bisa ditutup satu minggu deload (beban ±60%) supaya badan pulih sebelum blok
-          berikutnya.
-        </p>
-        <BlockPlanner
-          initial={ctx.plan}
-          thisMonday={thisMonday}
-          nextMonday={nextMonday}
-          todayMonday={thisMonday}
-        />
-      </section>
-
-      {/* ---- minggu ini ---- */}
-      <section className="rise [animation-delay:80ms]">
-        <h2 className="display mb-1 text-3xl">Minggu ini</h2>
-        <p className="mb-3 text-sm text-muted-foreground">Lewati hari kalau sakit: latihan otomatis geser ke hari berikutnya.</p>
-        <div className="grid gap-3 md:grid-cols-2">
+        <section aria-label="This week" className="hidden min-h-[34rem] gap-2 xl:flex">
           {plan.map(({ iso, key, skipped }, i) => {
-            const day = key ? byKey.get(key) : null;
-            const isToday = i === todayIdx;
-            const canToggle = iso >= todayISO;
+            const did = trained.get(iso);
+            const other = did && did.key !== key ? did : null;
+            const showDay = other?.key ?? key;
+            const info = PROGRAMS.flatMap((p) => p.days).find((d) => d.key === showDay);
+            const items = !other && key ? (byKey.get(key)?.exercises ?? []) : [];
+            const [name, focus] = (other ? dayLabel(other.key, other.label) : (info?.label ?? "")).split(" - ");
+            const today = i === todayIdx;
+            const names = other ? (info?.items ?? []).map((x) => ({ id: x[0], name: x[0], sets: x[1], reps: x[2] })) : items.map((de) => ({ id: de.id, name: swaps[de.id] ?? de.exercise.name, sets: de.targetSets, reps: de.targetReps }));
+            if (!showDay)
+              return (
+                <article key={iso} className="card flex min-w-20 flex-1 flex-col p-4 text-muted-foreground">
+                  <h3 className="font-medium">{DAY_NAMES[i].slice(0, 3)}</h3>
+                  <p className="mt-1">{skipped ? "Skipped" : "Rest"}</p>
+                  {skipped && iso >= todayISO && (
+                    <form action={toggleSkipDay.bind(null, iso)} className="mt-auto">
+                      <Button type="submit" variant="ghost" size="tap" className="px-2">Undo</Button>
+                    </form>
+                  )}
+                </article>
+              );
             return (
-              <article
-                key={iso}
-                className={`rounded-2xl p-5 ${isToday ? "bg-ink text-white" : "card"} ${skipped ? "opacity-60" : ""}`}
-              >
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className={`text-sm font-bold ${isToday ? "text-volt" : "text-muted-foreground"}`}>
-                      {DAY_NAMES_ID[i]}
-                      {isToday ? " · hari ini" : ""}
-                    </p>
-                    <h3 className="display mt-1 text-2xl">
-                      {skipped ? "Dilewati" : day ? day.label : "Istirahat"}
-                    </h3>
-                  </div>
-                  <div className="flex shrink-0 gap-2">
-                    {canToggle && (key || skipped) && (
-                      <form action={toggleSkipDay.bind(null, iso)}>
-                        <button
-                          type="submit"
-                          className={`h-10 rounded-full px-3.5 text-sm font-semibold ${isToday ? "bg-white/10" : "bg-muted"}`}
-                        >
-                          {skipped ? "Batal" : "Lewati"}
-                        </button>
-                      </form>
-                    )}
-                    {day && !skipped && (
-                      <Link
-                        href={`/workout/${day.key}`}
-                        aria-label={`Buka ${day.label}`}
-                        className={`grid size-10 place-items-center rounded-full ${isToday ? "bg-volt text-ink" : "bg-ink text-white"}`}
-                      >
-                        <ArrowRight className="size-4" />
-                      </Link>
-                    )}
-                  </div>
-                </div>
-                {day && !skipped ? (
-                  <ul className={`mt-3 space-y-1 text-sm ${isToday ? "text-white/80" : "text-muted-foreground"}`}>
-                    {day.exercises.map((de) => {
-                      const ss = supersetOf(day.key, de.order, de.exercise.name);
-                      return (
-                        <li key={de.id} className="flex items-center justify-between gap-3">
-                          <span className="flex min-w-0 items-center gap-2">
-                            {ss && (
-                              <span className="shrink-0 rounded bg-volt px-1.5 text-[10px] font-bold text-ink">{ss}</span>
-                            )}
-                            <span className="truncate">{de.exercise.name}</span>
-                          </span>
-                          <span className="num shrink-0">
-                            {de.targetSets}×{de.targetReps.replace(" / kaki", "").replace("maks (AMRAP)", "maks")}
-                          </span>
-                        </li>
-                      );
-                    })}
-                  </ul>
-                ) : (
-                  !skipped && <p className="mt-2 text-sm text-muted-foreground">Pemulihan. Treadmill ringan opsional.</p>
-                )}
+              <article key={iso} data-cat={other?.category ?? info?.category} className={`flex min-w-0 flex-[3] flex-col overflow-hidden rounded-2xl bg-card ${today ? "outline-2 outline-foreground" : ""}`}>
+                <header className="border-t-4 border-t-volt p-4">
+                  <p className="flex items-center justify-between text-sm font-medium">
+                    {today ? "Today" : DAY_NAMES[i].slice(0, 3)}
+                    {did && <Check className="size-5" strokeWidth={2.25} aria-label="Done" />}
+                  </p>
+                  <h3 className="display mt-1 text-4xl 2xl:text-5xl">{name}</h3>
+                  <p className="truncate text-sm">{focus ?? " "}</p>
+                  <BodyMap load={muscleLoad(names)} label={`Muscles in ${name}`} className="mt-4 h-36 gap-2 2xl:h-52" />
+                </header>
+                <ul className="flex-1 space-y-2 p-4 text-sm">
+                  {names.map((e) => (
+                    <li key={e.id}>
+                      <span className="block leading-snug">{e.name}</span>
+                      <span className="text-muted-foreground">
+                        {e.sets} × {fmtReps(e.reps)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+                <footer className="flex gap-1 p-3 pt-0">
+                  <Link href={`/workout/${showDay}`} className={`flex h-11 flex-1 items-center justify-center rounded-lg text-sm font-medium ${today ? "bg-primary text-primary-foreground" : "bg-muted transition-colors hover:bg-secondary"}`}>
+                    {today ? "Open" : "Do today"}
+                  </Link>
+                  {iso >= todayISO && !did && (
+                    <form action={toggleSkipDay.bind(null, iso)}>
+                      <Button type="submit" variant="ghost" size="tap" className="px-3 text-muted-foreground hover:text-foreground">Skip</Button>
+                    </form>
+                  )}
+                </footer>
               </article>
             );
           })}
-        </div>
+        </section>
+        <section aria-label="This week" className="card divide-y overflow-hidden xl:hidden">
+          {plan.map(({ iso, key, skipped }, i) => {
+            const day = key ? byKey.get(key) : null;
+            const info = key ? program.days.find((d) => d.key === key) : null;
+            const today = i === todayIdx;
+            const did = trained.get(iso);
+            const other = did && did.key !== key ? did : null; // trained something else that day
+            return (
+              <details key={iso} data-cat={other?.category ?? info?.category} className="group" open={today && !!day}>
+                <summary className="flex min-h-16 list-none items-center gap-4 px-5 py-3 [&::-webkit-details-marker]:hidden">
+                  <span className={`w-10 shrink-0 text-sm ${today ? "font-semibold" : "text-muted-foreground"}`}>
+                    {DAY_NAMES[i].slice(0, 3)}
+                  </span>
+                  <span className={`h-8 w-1.5 shrink-0 rounded-full ${day || other ? "bg-volt" : "bg-muted"}`} />
+                  <span className="min-w-0 flex-1">
+                    <span className={`block truncate ${day || other ? "font-medium" : "text-muted-foreground"}`}>
+                      {other ? dayLabel(other.key, other.label) : skipped ? "Skipped" : (info?.label ?? "Rest")}
+                    </span>
+                    {other ? (
+                      <span className="block text-sm text-muted-foreground">Planned: {info?.label ?? "rest"}</span>
+                    ) : (
+                      day && <span className="block text-sm text-muted-foreground">{day.exercises.length} exercises</span>
+                    )}
+                  </span>
+                  {trained.has(iso) && <Check className="size-5 shrink-0" strokeWidth={2} aria-label="Done" />}
+                  {iso >= todayISO && (key || skipped) && !trained.has(iso) && (
+                    <form action={toggleSkipDay.bind(null, iso)}>
+                      <Button type="submit" variant="ghost" size="tap" className="px-3 text-muted-foreground hover:text-foreground">
+                        {skipped ? "Undo" : "Skip"}
+                      </Button>
+                    </form>
+                  )}
+                </summary>
+                {day && !other && (
+                  <div className="px-5 pb-5 pl-[5.625rem]">
+                    <ul className="space-y-2 text-sm">
+                      {day.exercises.map((de) => {
+                        const ss = supersetOf(day.key, de.order, de.exercise.name);
+                        return (
+                          <li key={de.id} className="flex justify-between gap-4">
+                            <span className="min-w-0">
+                              {swaps[de.id] ?? de.exercise.name}
+                              {ss && <span className="text-muted-foreground">, superset {ss}</span>}
+                            </span>
+                            <span className="num shrink-0 text-base leading-5 text-muted-foreground">
+                              {de.targetSets} × {fmtReps(de.targetReps)}
+                            </span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                    <Link
+                      href={`/workout/${day.key}`}
+                      className={`mt-4 inline-flex h-11 items-center gap-2 rounded-lg px-4 text-sm font-medium ${today ? "bg-volt" : "bg-muted transition-colors hover:bg-secondary"}`}
+                    >
+                      {today ? "Open workout" : "Do it today"} <ArrowRight className="size-[18px]" strokeWidth={1.75} />
+                    </Link>
+                  </div>
+                )}
+              </details>
+            );
+          })}
+        </section>
+        <p className="text-sm text-muted-foreground">Skip a day and that workout moves to the next one. The week resets on Monday.</p>
+      </div>
+
+      <section>
+        <h2 className="display text-4xl">Programs</h2>
+        <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
+          {ctx.plan ? "Your block plan is choosing the program right now. Open one to switch to it, or to change its exercises." : "Open one to use it or to change its exercises."}
+        </p>
+        <ProgramPicker activeId={program.id} planned={!!ctx.plan} swapped={swapped} />
+      </section>
+
+      <section>
+        <h2 className="display text-4xl">Block plan</h2>
+        <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
+          Run programs one after another, for example 4 weeks of PPL, then Upper / Lower, then 5×5. A block can end with a deload week at about 60% weight.
+        </p>
+        <BlockPlanner
+          initial={ctx.plan}
+          thisMonday={isoLocal(weekStart)}
+          nextMonday={isoLocal(weekEnd)}
+          todayMonday={isoLocal(weekStart)}
+        />
       </section>
     </div>
   );

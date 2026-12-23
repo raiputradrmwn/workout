@@ -43,11 +43,11 @@ export type Program = {
 export const SCHEME_INFO: Record<Scheme, { name: string; rule: string }> = {
   double: {
     name: "Double progression",
-    rule: "Pakai beban yang sama sampai semua set mencapai batas atas rentang reps. Setelah itu naikkan beban dan mulai lagi dari batas bawah.",
+    rule: "Keep the same weight until every set reaches the top of the rep range. Then add weight and start again from the bottom.",
   },
   linear: {
     name: "Linear progression",
-    rule: "Setiap sesi yang semua setnya tuntas, beban naik. Gagal di beban yang sama tiga sesi berturut-turut, turunkan 10% lalu bangun lagi.",
+    rule: "Complete every set and the weight goes up next session. Miss the same weight three sessions in a row, drop 10% and build back.",
   },
 };
 
@@ -65,16 +65,16 @@ const PPL: Program = {
   id: "ppl",
   name: "Push / Pull / Legs",
   short: "PPL",
-  goal: "Hipertrofi",
+  goal: "Muscle",
   summary:
-    "Enam hari, tiap otot dilatih dua kali seminggu dengan volume tinggi. Cocok kalau waktu latihan longgar dan pemulihan bagus.",
+    "Six days, every muscle twice a week with high volume. Best when you have the time and recover well.",
   scheme: "double",
   pattern: [true, true, true, true, true, true, false],
   queue: ["PUSH_A", "PULL_A", "LEGS_A", "PUSH_B", "PULL_B", "LEGS_B"],
   days: [
     {
       key: "PUSH_A",
-      label: "Push A - Fokus Bench",
+      label: "Push A - Bench focus",
       category: "PUSH",
       items: [
         ["Barbell Bench Press", 4, "6-8", 150, 30, 8],
@@ -87,10 +87,10 @@ const PPL: Program = {
     },
     {
       key: "PULL_A",
-      label: "Pull A - Fokus Pull-up",
+      label: "Pull A - Pull-up focus",
       category: "PULL",
       items: [
-        ["Pull-up", 4, "maks (AMRAP)", 150, null, 5],
+        ["Pull-up", 4, "AMRAP", 150, null, 5],
         ["Barbell Bent-over Row", 4, "8-10", 120, 30, 9],
         ["One-arm Dumbbell Row", 3, "10-12", 90, 12, 11],
         ["Dumbbell Biceps Curl", 3, "10-15", 60, 8, 12, "A"],
@@ -99,24 +99,24 @@ const PPL: Program = {
     },
     {
       key: "LEGS_A",
-      label: "Legs A - Fokus Squat",
+      label: "Legs A - Squat focus",
       category: "LEGS",
       items: [
         ["Goblet Squat", 4, "10-15", 90, 12, 12],
         ["Romanian Deadlift", 4, "8-12", 120, 30, 10],
-        ["Bulgarian Split Squat", 3, "10-12 / kaki", 90, 8, 11],
+        ["Bulgarian Split Squat", 3, "10-12 / leg", 90, 8, 11],
         ["Barbell Hip Thrust", 3, "12-15", 75, 30, 13],
         ["Standing Calf Raise", 4, "15-20", 45, 12, 18],
       ],
     },
     {
       key: "PUSH_B",
-      label: "Push B - Fokus Incline & Bahu",
+      label: "Push B - Incline & shoulders",
       category: "PUSH",
       items: [
         ["Incline Barbell Bench Press", 4, "6-8", 150, 25, 8],
         ["Seated Dumbbell Shoulder Press", 3, "8-12", 90, 8, 10],
-        ["Feet-Elevated Push-up", 3, "maks (AMRAP)", 90, null, 12],
+        ["Feet-Elevated Push-up", 3, "AMRAP", 90, null, 12],
         ["Dumbbell Lateral Raise", 4, "12-20", 60, 5, 15],
         ["Bench Dips", 3, "12-20", 45, null, 15, "A"],
         ["Overhead Dumbbell Triceps Extension", 2, "10-15", 60, 8, 12, "A"],
@@ -124,7 +124,7 @@ const PPL: Program = {
     },
     {
       key: "PULL_B",
-      label: "Pull B - Volume Punggung",
+      label: "Pull B - Back volume",
       category: "PULL",
       items: [
         ["Band-Assisted / Negative Pull-up", 4, "6-10", 150, null, 8],
@@ -137,15 +137,15 @@ const PPL: Program = {
     },
     {
       key: "LEGS_B",
-      label: "Legs B - Fokus Unilateral & Glute",
+      label: "Legs B - Single-leg & glutes",
       category: "LEGS",
       items: [
         ["Barbell Back Squat", 4, "6-10", 150, 30, 8],
-        ["Dumbbell Reverse Lunge", 3, "10-12 / kaki", 90, 8, 11],
+        ["Dumbbell Reverse Lunge", 3, "10-12 / leg", 90, 8, 11],
         ["Romanian Deadlift", 3, "10-12", 120, 30, 11],
         ["Barbell Hip Thrust", 3, "12-15", 75, 30, 13],
         ["Standing Calf Raise", 4, "15-20", 45, 12, 18],
-        ["Plank", 3, "40-60 dtk", 45, null, 45],
+        ["Plank", 3, "40-60 sec", 45, null, 45],
       ],
     },
   ],
@@ -155,34 +155,34 @@ const UPPER_LOWER: Program = {
   id: "upper-lower",
   name: "Upper / Lower",
   short: "U/L",
-  goal: "Kekuatan + hipertrofi",
+  goal: "Strength + muscle",
   summary:
-    "Empat hari. Satu hari berat (reps rendah) dan satu hari volume per bagian tubuh. Hari kosong di tengah membuat pemulihan lebih lega daripada PPL.",
+    "Four days. One heavy day and one volume day for each half of the body. The midweek rest day makes recovery easier than PPL.",
   scheme: "double",
   pattern: [true, true, false, true, true, false, false],
   queue: ["UL_UPPER_H", "UL_LOWER_H", "UL_UPPER_V", "UL_LOWER_V"],
   days: [
     {
       key: "UL_UPPER_H",
-      label: "Upper - Berat",
+      label: "Upper - Heavy",
       category: "UPPER",
       items: [
         ["Barbell Bench Press", 4, "4-6", 180, 30, 5],
         ["Barbell Bent-over Row", 4, "5-8", 150, 30, 6],
         ["Barbell Overhead Press", 3, "5-8", 150, 20, 6],
-        ["Pull-up", 3, "maks (AMRAP)", 120, null, 5],
+        ["Pull-up", 3, "AMRAP", 120, null, 5],
         ["Dumbbell Skull Crusher", 2, "8-12", 75, 8, 10, "A"],
         ["Hammer Curl", 2, "8-12", 75, 10, 10, "A"],
       ],
     },
     {
       key: "UL_LOWER_H",
-      label: "Lower - Berat",
+      label: "Lower - Heavy",
       category: "LOWER",
       items: [
         ["Barbell Back Squat", 4, "4-6", 180, 35, 5],
         ["Romanian Deadlift", 3, "6-8", 150, 35, 7],
-        ["Bulgarian Split Squat", 3, "8-10 / kaki", 90, 8, 9],
+        ["Bulgarian Split Squat", 3, "8-10 / leg", 90, 8, 9],
         ["Standing Calf Raise", 4, "10-15", 60, 12, 12],
         ["Hanging Leg Raise", 3, "8-12", 60, null, 10],
       ],
@@ -208,10 +208,10 @@ const UPPER_LOWER: Program = {
       items: [
         ["Heels-elevated Goblet Squat", 4, "12-15", 90, 12, 12],
         ["Barbell Hip Thrust", 4, "10-15", 90, 35, 12],
-        ["Dumbbell Walking Lunge", 3, "10-12 / kaki", 90, 8, 10],
-        ["Single-leg Romanian Deadlift", 3, "10-12 / kaki", 75, 10, 10],
+        ["Dumbbell Walking Lunge", 3, "10-12 / leg", 90, 8, 10],
+        ["Single-leg Romanian Deadlift", 3, "10-12 / leg", 75, 10, 10],
         ["Single-leg Calf Raise", 3, "12-20", 45, 10, 14],
-        ["Dead Bug", 3, "8-12 / sisi", 45, null, 10],
+        ["Dead Bug", 3, "8-12 / side", 45, null, 10],
       ],
     },
   ],
@@ -221,9 +221,9 @@ const FULL_BODY: Program = {
   id: "full-body",
   name: "Full Body 3x",
   short: "FB",
-  goal: "Umum / waktu terbatas",
+  goal: "General, short on time",
   summary:
-    "Tiga hari, seluruh tubuh tiap sesi. Paling efisien kalau jadwal padat, dan cocok untuk kembali latihan setelah lama berhenti.",
+    "Three days, whole body each session. The most efficient option for a busy week, and good for coming back after a break.",
   scheme: "double",
   pattern: [true, false, true, false, true, false, false],
   queue: ["FB_A", "FB_B", "FB_C"],
@@ -237,7 +237,7 @@ const FULL_BODY: Program = {
         ["Barbell Bench Press", 3, "6-10", 150, 30, 8],
         ["One-arm Dumbbell Row", 3, "8-12", 90, 12, 10],
         ["Dumbbell Lateral Raise", 2, "12-20", 45, 5, 15, "A"],
-        ["Plank", 2, "40-60 dtk", 45, null, 45, "A"],
+        ["Plank", 2, "40-60 sec", 45, null, 45, "A"],
       ],
     },
     {
@@ -247,8 +247,8 @@ const FULL_BODY: Program = {
       items: [
         ["Romanian Deadlift", 3, "8-12", 120, 30, 10],
         ["Barbell Overhead Press", 3, "6-10", 120, 20, 8],
-        ["Pull-up", 3, "maks (AMRAP)", 120, null, 5],
-        ["Dumbbell Reverse Lunge", 2, "10-12 / kaki", 75, 8, 10],
+        ["Pull-up", 3, "AMRAP", 120, null, 5],
+        ["Dumbbell Reverse Lunge", 2, "10-12 / leg", 75, 8, 10],
         ["Dumbbell Biceps Curl", 2, "10-15", 45, 8, 12],
       ],
     },
@@ -272,33 +272,33 @@ const STRENGTH: Program = {
   id: "strength-5x5",
   name: "Strength 5×5",
   short: "5×5",
-  goal: "Kekuatan",
+  goal: "Strength",
   summary:
-    "Tiga hari, dua sesi bergantian dengan lift barbell besar. Beban naik tiap sesi selama masih tuntas. Sederhana, dan grafiknya naik paling cepat.",
+    "Three days, two alternating sessions of big barbell lifts. The weight goes up every session you complete. Simple, and the fastest line on the chart.",
   scheme: "linear",
   pattern: [true, false, true, false, true, false, false],
   queue: ["ST_A", "ST_B", "ST_A"],
   days: [
     {
       key: "ST_A",
-      label: "5×5 - Sesi A",
+      label: "5×5 - Session A",
       category: "FULL",
       items: [
         ["Barbell Back Squat", 5, "5", 180, 30, 5],
         ["Barbell Bench Press", 5, "5", 180, 30, 5],
         ["Barbell Bent-over Row", 5, "5", 150, 30, 5],
-        ["Plank", 2, "40-60 dtk", 45, null, 45],
+        ["Plank", 2, "40-60 sec", 45, null, 45],
       ],
     },
     {
       key: "ST_B",
-      label: "5×5 - Sesi B",
+      label: "5×5 - Session B",
       category: "FULL",
       items: [
         ["Barbell Back Squat", 5, "5", 180, 30, 5],
         ["Barbell Overhead Press", 5, "5", 180, 20, 5],
         ["Conventional Deadlift", 1, "5", 180, 40, 5],
-        ["Chin-up", 3, "maks (AMRAP)", 120, null, 5],
+        ["Chin-up", 3, "AMRAP", 120, null, 5],
       ],
     },
   ],
@@ -308,53 +308,53 @@ const HYBRID: Program = {
   id: "hybrid",
   name: "Hybrid Superset + Circuit",
   short: "HYB",
-  goal: "Kekuatan + kondisi",
+  goal: "Strength + conditioning",
   summary:
-    "Tiga hari. Gerakan berat dipasangkan jadi superset (dorong + tarik, kaki + core) supaya padat, lalu ditutup circuit kardio yang bikin ngos-ngosan. Sesi ±45 menit.",
+    "Three days. Heavy lifts paired as supersets (push + pull, legs + core), then a hard cardio circuit to finish. About 45 minutes.",
   scheme: "double",
   pattern: [true, false, true, false, true, false, false],
   queue: ["HY_A", "HY_B", "HY_C"],
   days: [
     {
       key: "HY_A",
-      label: "Hybrid A - Dorong & Tarik",
+      label: "Hybrid A - Push & pull",
       category: "UPPER",
       items: [
         ["Barbell Bench Press", 4, "6-8", 90, 30, 7, "A"],
         ["Barbell Bent-over Row", 4, "6-8", 90, 30, 7, "A"],
         ["Seated Dumbbell Shoulder Press", 3, "8-12", 60, 8, 10, "B"],
-        ["Chin-up", 3, "maks (AMRAP)", 75, null, 5, "B"],
+        ["Chin-up", 3, "AMRAP", 75, null, 5, "B"],
         ["Burpee", 3, "10", 0, null, 10, "C"],
         ["Dumbbell Thruster", 3, "12", 0, 8, 12, "C"],
-        ["Mountain Climber", 3, "30 dtk", 90, null, 30, "C"],
+        ["Mountain Climber", 3, "30 sec", 90, null, 30, "C"],
       ],
     },
     {
       key: "HY_B",
-      label: "Hybrid B - Kaki & Core",
+      label: "Hybrid B - Legs & core",
       category: "LOWER",
       items: [
         ["Barbell Back Squat", 4, "6-8", 90, 35, 7, "A"],
         ["Hanging Knee Raise", 4, "10-15", 90, null, 12, "A"],
         ["Romanian Deadlift", 3, "8-10", 75, 35, 9, "B"],
-        ["Dumbbell Walking Lunge", 3, "10-12 / kaki", 75, 8, 10, "B"],
+        ["Dumbbell Walking Lunge", 3, "10-12 / leg", 75, 8, 10, "B"],
         ["Jump Squat", 3, "12", 0, null, 12, "C"],
         ["Russian Twist", 3, "20", 0, 6, 20, "C"],
-        ["High Knees", 3, "30 dtk", 90, null, 30, "C"],
+        ["High Knees", 3, "30 sec", 90, null, 30, "C"],
       ],
     },
     {
       key: "HY_C",
-      label: "Hybrid C - Seluruh Tubuh",
+      label: "Hybrid C - Full body",
       category: "FULL",
       items: [
         ["Man Maker", 4, "6-8", 120, 8, 6],
-        ["Renegade Row", 3, "8-10 / sisi", 60, 10, 8, "A"],
-        ["Deficit Push-up", 3, "maks (AMRAP)", 60, null, 12, "A"],
+        ["Renegade Row", 3, "8-10 / side", 60, 10, 8, "A"],
+        ["Deficit Push-up", 3, "AMRAP", 60, null, 12, "A"],
         ["Dumbbell Clean & Press", 3, "8", 0, 10, 8, "B"],
         ["Skater Jump", 3, "20", 0, null, 20, "B"],
-        ["Bear Crawl", 3, "30 dtk", 0, null, 30, "B"],
-        ["Plank", 3, "40-60 dtk", 90, null, 45, "B"],
+        ["Bear Crawl", 3, "30 sec", 0, null, 30, "B"],
+        ["Plank", 3, "40-60 sec", 90, null, 45, "B"],
       ],
     },
   ],
@@ -381,4 +381,19 @@ export function programForDay(dayKey: string): Program | undefined {
 
 export function daysPerWeek(p: Program): number {
   return p.pattern.filter(Boolean).length;
+}
+
+/** Day title from the program code. Older database rows still hold the Indonesian label. */
+export function dayLabel(dayKey: string, fallback: string): string {
+  return programForDay(dayKey)?.days.find((d) => d.key === dayKey)?.label ?? fallback;
+}
+
+/** Short rep target for display. Also reads the older Indonesian targets stored in the database. */
+export function fmtReps(r: string): string {
+  return r
+    .replace("maks (AMRAP)", "max")
+    .replace("AMRAP", "max")
+    .replace(/ ?\/ ?(kaki|leg)/, "/leg")
+    .replace(/ ?\/ ?(sisi|side)/, "/side")
+    .replace(" dtk", " sec");
 }

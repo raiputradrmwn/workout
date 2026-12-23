@@ -1,36 +1,30 @@
+import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
+import { WorkoutPlayer } from "@/components/workout/player";
+import { BAR_COOKIE, readBar } from "@/lib/plates";
 import { buildSessionView } from "@/lib/session-view";
-import { SessionRunner } from "@/components/session-runner";
 
 export const dynamic = "force-dynamic";
+export const metadata = { title: "Edit workout" };
 
-const fmt = new Intl.DateTimeFormat("id-ID", {
-  weekday: "long",
-  day: "numeric",
-  month: "long",
-});
+const fmt = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short" });
 
-export default async function SessionEditPage({
-  params,
-}: {
-  params: Promise<{ id: string }>;
-}) {
+export default async function SessionEditPage({ params }: PageProps<"/session/[id]">) {
   const { id } = await params;
   const view = await buildSessionView(id);
   if (!view) notFound();
-
   return (
-    <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">
-        Edit sesi &middot; {fmt.format(view.session.date)}
-      </p>
-      <SessionRunner
-        sessionId={id}
-        dayLabel={view.day.label}
-        dayCategory={view.day.category}
-        exercises={view.exercises}
-        alreadyFinished={!!view.session.finishedAt}
-      />
-    </div>
+    <WorkoutPlayer
+      key={id}
+      editing
+      sessionId={id}
+      title={`${view.label}, ${fmt.format(view.session.date)}`}
+      category={view.day.category}
+      startedAt={view.session.date.toISOString()}
+      finishedAt={view.session.finishedAt?.toISOString() ?? null}
+      initialSlots={view.slots}
+      initialBar={readBar((await cookies()).get(BAR_COOKIE)?.value)}
+      deload={view.deload}
+    />
   );
 }

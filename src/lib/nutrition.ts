@@ -16,63 +16,63 @@ export type Food = {
 export const PROTEIN_FOODS: Food[] = [
   {
     id: "ayam", // id lama dipertahankan (pilihan tersimpan di localStorage)
-    name: "Dada ayam fillet",
+    name: "Chicken breast fillet",
     per100: { kcal: 165, p: 31, c: 0, f: 3.6 },
-    note: "tanpa tulang & kulit",
+    note: "no bone or skin",
   },
   {
     id: "paha-fillet",
-    name: "Paha ayam fillet",
+    name: "Chicken thigh fillet",
     per100: { kcal: 209, p: 26, c: 0, f: 10.9 },
-    note: "tanpa tulang & kulit",
+    note: "no bone or skin",
   },
   {
     id: "paha-tulang",
-    name: "Paha bawah bertulang",
+    name: "Drumstick, bone-in",
     per100: { kcal: 175, p: 26, c: 0, f: 7 },
     unit: "buah",
     unitG: 50,
-    note: "tanpa kulit · 1 buah ≈ 90 g matang bertulang",
+    note: "no skin · 1 piece ≈ 90 g cooked with bone",
   },
   {
     id: "telur",
-    name: "Telur",
+    name: "Egg",
     per100: { kcal: 155, p: 13, c: 1.1, f: 11 },
     unit: "butir",
     unitG: 50,
   },
-  { id: "tempe", name: "Tempe", per100: { kcal: 190, p: 19, c: 9, f: 11 } },
-  { id: "tahu", name: "Tahu putih", per100: { kcal: 80, p: 8, c: 1.9, f: 4.8 } },
+  { id: "tempe", name: "Tempeh", per100: { kcal: 190, p: 19, c: 9, f: 11 } },
+  { id: "tahu", name: "White tofu", per100: { kcal: 80, p: 8, c: 1.9, f: 4.8 } },
 ];
 
 export const CARB_FOODS: Food[] = [
-  { id: "nasi", name: "Nasi putih", per100: { kcal: 130, p: 2.7, c: 28, f: 0.3 } },
-  { id: "kentang", name: "Kentang rebus", per100: { kcal: 87, p: 2, c: 20, f: 0.1 } },
-  { id: "ubi", name: "Ubi rebus", per100: { kcal: 90, p: 1.6, c: 21, f: 0.1 } },
-  { id: "oat", name: "Oat kering", per100: { kcal: 380, p: 13, c: 60, f: 7 } },
+  { id: "nasi", name: "White rice", per100: { kcal: 130, p: 2.7, c: 28, f: 0.3 } },
+  { id: "kentang", name: "Boiled potato", per100: { kcal: 87, p: 2, c: 20, f: 0.1 } },
+  { id: "ubi", name: "Boiled sweet potato", per100: { kcal: 90, p: 1.6, c: 21, f: 0.1 } },
+  { id: "oat", name: "Dry oats", per100: { kcal: 380, p: 13, c: 60, f: 7 } },
   {
     id: "fukumi",
     name: "FUKUMI (konjac)",
     per100: { kcal: 75, p: 0, c: 3, f: 0 },
     unit: "sachet",
     unitG: 40,
-    note: "≈ 0 karbo cerna — pengganti volume, bukan sumber energi",
+    note: "almost no digestible carbs, adds volume but no energy",
   },
 ];
 
 export const FRUIT_FOODS: Food[] = [
   {
     id: "jeruk",
-    name: "Jeruk",
+    name: "Orange",
     per100: { kcal: 47, p: 0.9, c: 11.8, f: 0.1 },
-    serve: { g: 160, label: "2 buah kecil" },
+    serve: { g: 160, label: "2 small" },
   },
   {
     id: "pisang",
-    name: "Pisang",
+    name: "Banana",
     per100: { kcal: 89, p: 1.1, c: 22.8, f: 0.3 },
-    serve: { g: 120, label: "1 buah sedang" },
-    note: "paling padat kalori — cocok sekitar latihan",
+    serve: { g: 120, label: "1 medium" },
+    note: "highest in calories, best around training",
   },
   {
     id: "melon",
@@ -82,10 +82,10 @@ export const FRUIT_FOODS: Food[] = [
   },
   {
     id: "nanas",
-    name: "Nanas",
+    name: "Pineapple",
     per100: { kcal: 50, p: 0.5, c: 13.1, f: 0.1 },
-    serve: { g: 165, label: "1 cup potong" },
-    note: "asam — hindari tepat sebelum tidur",
+    serve: { g: 165, label: "1 cup, cut" },
+    note: "acidic, avoid right before bed",
   },
 ];
 
@@ -106,38 +106,38 @@ export const DAILY_TARGET = { kcal: 1900, p: 185, c: 110 };
 export const MEALS: Meal[] = [
   {
     id: "m1",
-    name: "Makan 1",
+    name: "Meal 1",
     time: "± 12:00",
     slots: [
-      { id: "m1p1", kind: "protein", label: "Ayam", targetP: 78, def: "ayam" },
+      { id: "m1p1", kind: "protein", label: "Chicken", targetP: 78, def: "ayam" },
       { id: "m1p2", kind: "protein", label: "Protein 2", targetP: 13, def: "telur" },
       { id: "m1p3", kind: "protein", label: "Protein 3", targetP: 15, def: "tempe" },
-      { id: "m1c", kind: "carb", label: "Nasi", targetC: 29.4, def: "nasi" },
+      { id: "m1c", kind: "carb", label: "Rice", targetC: 29.4, def: "nasi" },
       {
         id: "m1v",
         kind: "fixed",
-        label: "Sayur + minyak",
-        detail: "Sayur 250 g (brokoli/bayam/buncis) + minyak 1 sdt",
+        label: "Vegetables + oil",
+        detail: "250 g vegetables (broccoli, spinach, green beans) + 1 tsp oil",
         macro: { kcal: 100, p: 3, c: 8, f: 5 },
       },
     ],
   },
   {
     id: "m2",
-    name: "Makan 2",
+    name: "Meal 2",
     time: "± 18:00",
     slots: [
-      { id: "m2p1", kind: "protein", label: "Ayam", targetP: 56, def: "ayam" },
+      { id: "m2p1", kind: "protein", label: "Chicken", targetP: 56, def: "ayam" },
       { id: "m2p2", kind: "protein", label: "Protein 2", targetP: 7, def: "telur" },
       { id: "m2p3", kind: "protein", label: "Protein 3", targetP: 16, def: "tahu" },
-      { id: "m2n", kind: "carb", label: "Nasi", targetC: 29.4, def: "nasi" },
-      { id: "m2f", kind: "carb", label: "FUKUMI (opsional)", targetC: 2, def: "fukumi" },
-      { id: "m2fr", kind: "fruit", label: "Buah (1 porsi)", def: "jeruk" },
+      { id: "m2n", kind: "carb", label: "Rice", targetC: 29.4, def: "nasi" },
+      { id: "m2f", kind: "carb", label: "FUKUMI (optional)", targetC: 2, def: "fukumi" },
+      { id: "m2fr", kind: "fruit", label: "Fruit (1 serving)", def: "jeruk" },
       {
         id: "m2v",
         kind: "fixed",
-        label: "Sayur + minyak",
-        detail: "Sayur 300 g + minyak 1 sdt",
+        label: "Vegetables + oil",
+        detail: "300 g vegetables + 1 tsp oil",
         macro: { kcal: 110, p: 3, c: 9, f: 5 },
       },
     ],
@@ -145,9 +145,9 @@ export const MEALS: Meal[] = [
 ];
 
 export const OPTIONAL_ADDONS = [
-  "Telur rebus 2 butir (+13 g protein, ~155 kkal)",
-  "Dada ayam fillet 100 g (+31 g protein, ~165 kkal)",
-  "Pisang 1 buah sedang (~107 kkal, 27 g karbo) — hari latihan / sebelum shift malam",
+  "2 boiled eggs (+13 g protein, ~155 kcal)",
+  "100 g chicken breast fillet (+31 g protein, ~165 kcal)",
+  "1 medium banana (~107 kcal, 27 g carbs), on training days or before a night shift",
 ];
 
 export type SlotResult = {
@@ -195,7 +195,7 @@ export function resolveSlot(
       slotId: slot.id,
       foodId: "skip",
       foodName: "—",
-      amount: "tidak dipakai",
+      amount: "not used",
       grams: 0,
       macro: ZERO,
     };
@@ -210,7 +210,7 @@ export function resolveSlot(
       slotId: slot.id,
       foodId: food.id,
       foodName: food.name,
-      amount: `${s.label} (±${s.g} g)`,
+      amount: `${s.label} (about ${s.g} g)`,
       grams: s.g,
       macro: scale(food.per100, s.g),
       note: food.note,
@@ -243,7 +243,7 @@ export function resolveSlot(
     const n = Math.max(1, Math.round(grams / u));
     grams = n * u;
     amount =
-      food.unit === "buah" ? `${n} buah · ±${grams} g daging` : `${n} butir`;
+      food.unit === "buah" ? `${n} pcs · about ${grams} g meat` : `${n} eggs`;
   } else {
     grams = round5(grams);
     amount = `${grams} g`;

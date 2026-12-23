@@ -1,187 +1,158 @@
 "use client";
 
-import { useRef, useState, useTransition } from "react";
-import { Check, Eye, Repeat2, Timer } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { useState, useTransition } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ChevronRight, Repeat2 } from "lucide-react";
 import { toast } from "sonner";
-import { setProgram } from "@/lib/actions";
-import { CATEGORY_LABEL, daysPerWeek, PROGRAMS, SCHEME_INFO, type ProgramDay } from "@/lib/programs";
-import { DAY_NAMES_ID } from "@/lib/schedule";
+import { MuscleTile } from "@/components/body-map";
+import { Sheet } from "@/components/sheet";
+import { ExercisePicker } from "@/components/workout/exercise-picker";
+import { setProgram, swapProgramExercise } from "@/lib/actions";
+import { daysPerWeek, fmtReps, PROGRAMS, SCHEME_INFO } from "@/lib/programs";
 
-const fmtRest = (s: number) => (s === 0 ? "langsung" : s >= 60 ? `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}` : `${s} dtk`);
-const reps = (r: string) => r.replace("maks (AMRAP)", "maks").replace(" / kaki", "/kaki").replace(" / sisi", "/sisi");
-
-function DayPreview({ day, n }: { day: ProgramDay; n: number }) {
-  const sets = day.items.reduce((a, i) => a + i[1], 0);
-  const minutes = Math.round(day.items.reduce((a, i) => a + i[1] * (i[3] + 40), 0) / 60);
-  return (
-    <article className="rounded-2xl bg-muted p-4">
-      <p className="text-xs font-bold text-muted-foreground">
-        Hari {n} · {CATEGORY_LABEL[day.category] ?? day.category}
-      </p>
-      <h4 className="display mt-1 text-2xl">{day.label}</h4>
-      <p className="mt-1 flex gap-3 text-xs font-semibold text-muted-foreground">
-        <span>{day.items.length} gerakan</span>
-        <span>{sets} set</span>
-        <span className="inline-flex items-center gap-1">
-          <Timer className="size-3" />±{minutes} mnt
-        </span>
-      </p>
-      <ol className="mt-3 space-y-1.5 text-sm">
-        {day.items.map(([name, s, r, rest, , , ss], i) => {
-          const prevSs = i > 0 ? day.items[i - 1][6] : undefined;
-          return (
-            <li key={name + i}>
-              {ss && ss !== prevSs && (
-                <span className="mb-1 inline-flex items-center gap-1 rounded-full bg-volt px-2 py-0.5 text-[10px] font-bold uppercase">
-                  <Repeat2 className="size-3" />
-                  {day.items.filter((x) => x[6] === ss).length > 2 ? "Circuit" : "Superset"} {ss}
-                </span>
-              )}
-              <div className={`flex items-baseline justify-between gap-3 ${ss ? "border-l-4 border-volt pl-2" : ""}`}>
-                <span className="min-w-0 truncate">{name}</span>
-                <span className="num shrink-0 text-muted-foreground">
-                  {s}×{reps(r)} <span className="text-xs">· {fmtRest(rest)}</span>
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </article>
-  );
-}
-
-export function ProgramPicker({ activeId, locked }: { activeId: string; locked: boolean }) {
-  const [previewId, setPreviewId] = useState(activeId);
+export function ProgramPicker({
+  activeId,
+  planned,
+  swapped,
+}: {
+  activeId: string;
+  /** A block plan is choosing the program. */
+  planned: boolean;
+  /** "DAY_KEY:original exercise" -> the exercise used instead. */
+  swapped: Record<string, string>;
+}) {
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [target, setTarget] = useState<{ dayKey: string; original: string } | null>(null);
+  const router = useRouter();
   const [pending, start] = useTransition();
-  const panel = useRef<HTMLDivElement>(null);
-  const p = PROGRAMS.find((x) => x.id === previewId) ?? PROGRAMS[0];
-  const active = p.id === activeId;
-
-  function show(id: string) {
-    setPreviewId(id);
-    requestAnimationFrame(() => panel.current?.scrollIntoView({ behavior: "smooth", block: "start" }));
-  }
+  const nameIn = (dayKey: string, original: string) => swapped[`${dayKey}:${original}`] ?? original;
+  const p = PROGRAMS.find((x) => x.id === openId);
 
   function use(id: string) {
     start(async () => {
-      await setProgram(id);
-      toast.success(`Program diganti ke ${PROGRAMS.find((x) => x.id === id)?.name}`);
+      try {
+        await setProgram(id, planned);
+        toast.success(`You're on ${PROGRAMS.find((x) => x.id === id)?.name}`);
+        setOpenId(null);
+      } catch {
+        toast.error("Couldn't change the program", { description: "Check your connection and try again" });
+      }
     });
   }
 
+  async function swap(name: string) {
+    if (!p || !target) return false;
+    try {
+      await swapProgramExercise(p.id, target.dayKey, target.original, name);
+      toast.success(`${nameIn(target.dayKey, target.original)} is now ${name}`);
+      router.refresh();
+      return true;
+    } catch {
+      toast.error(`Couldn't change to ${name}`, { description: "Check your connection and try again" });
+      return false;
+    }
+  }
+  const targetDay = target && p?.days.find((d) => d.key === target.dayKey);
+
   return (
-    <div className="space-y-4">
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {PROGRAMS.map((x) => {
-          const isActive = x.id === activeId;
-          const isPreview = x.id === previewId;
-          const hasSuperset = x.days.some((d) => d.items.some((i) => i[6]));
-          return (
-            <article
-              key={x.id}
-              className={`flex flex-col gap-2 rounded-2xl p-5 ${isActive ? "bg-volt" : "card"} ${
-                isPreview && !isActive ? "ring-2 ring-ink" : ""
-              }`}
-            >
-              <div className="flex items-start justify-between gap-2">
-                <span className="display text-4xl">{x.short}</span>
-                {isActive ? (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-ink px-2.5 py-1 text-xs font-bold text-volt">
-                    <Check className="size-3.5" strokeWidth={3} /> Dipakai
-                  </span>
-                ) : (
-                  <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-bold">{daysPerWeek(x)}×/minggu</span>
-                )}
-              </div>
-              <h3 className="text-lg font-bold">{x.name}</h3>
-              <p className={`text-sm ${isActive ? "" : "text-muted-foreground"}`}>{x.summary}</p>
-              <div className="flex flex-wrap gap-1.5 pt-1 text-xs font-semibold">
-                <span className="rounded-full bg-black/5 px-2 py-0.5">{x.goal}</span>
-                {hasSuperset && (
-                  <span className="inline-flex items-center gap-1 rounded-full bg-black/5 px-2 py-0.5">
-                    <Repeat2 className="size-3" /> superset
-                  </span>
-                )}
-              </div>
-              <div className="mt-auto flex gap-2 pt-3">
-                <button
-                  type="button"
-                  onClick={() => show(x.id)}
-                  aria-pressed={isPreview}
-                  className={`inline-flex h-11 flex-1 items-center justify-center gap-2 rounded-xl text-sm font-semibold ${
-                    isPreview ? "bg-ink text-white" : "bg-black/5 hover:bg-black/10"
-                  }`}
-                >
-                  <Eye className="size-4" /> {isPreview ? "Sedang dilihat" : "Lihat isi"}
-                </button>
-                {!isActive && !locked && (
-                  <button
-                    type="button"
-                    onClick={() => use(x.id)}
-                    disabled={pending}
-                    className="h-11 flex-1 rounded-xl bg-ink text-sm font-bold text-white disabled:opacity-50"
-                  >
-                    Pakai
-                  </button>
-                )}
-              </div>
-            </article>
-          );
-        })}
-      </div>
-
-      {/* ---- pratinjau isi program ---- */}
-      <div ref={panel} className="card scroll-mt-20 p-4 sm:p-6">
-        <div className="flex flex-wrap items-start justify-between gap-3">
-          <div>
-            <p className="text-sm font-semibold text-muted-foreground">
-              Pratinjau{active ? " · program yang dipakai" : ""}
-            </p>
-            <h3 className="display mt-1 text-4xl">{p.name}</h3>
-          </div>
-          {!active && !locked && (
-            <button
-              type="button"
-              onClick={() => use(p.id)}
-              disabled={pending}
-              className="h-12 rounded-2xl bg-volt px-5 font-bold disabled:opacity-50"
-            >
-              Pakai {p.short}
+    <>
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+        {PROGRAMS.map((x) => (
+          <li key={x.id}>
+            <button type="button" onClick={() => setOpenId(x.id)} className={`flex h-full w-full flex-col gap-5 rounded-2xl bg-card p-5 text-left transition-colors hover:bg-muted ${x.id === activeId ? "outline-2 outline-foreground" : ""}`}>
+              <span className="flex gap-1" aria-hidden>
+                {x.pattern.map((on, i) => {
+                  const nth = x.pattern.slice(0, i).filter(Boolean).length;
+                  const cat = x.days.find((d) => d.key === x.queue[nth % x.queue.length])?.category;
+                  return <span key={i} data-cat={cat} className={`h-10 flex-1 rounded-sm ${on ? "bg-volt" : "bg-foreground/8"}`} />;
+                })}
+              </span>
+              <span className="min-w-0 flex-1">
+                <span className="display block text-3xl">{x.name}</span>
+                <span className="mt-1 block text-sm text-muted-foreground">
+                  {daysPerWeek(x)} days a week. {x.goal}
+                </span>
+              </span>
+              <span className="flex items-center justify-between text-sm font-medium">
+                {x.id === activeId ? "In use" : "See workouts"}
+                <ChevronRight className="size-[18px]" strokeWidth={1.75} />
+              </span>
             </button>
-          )}
-        </div>
+          </li>
+        ))}
+      </ul>
 
-        {/* pola mingguan */}
-        <div className="mt-4 grid grid-cols-7 gap-1.5">
-          {DAY_NAMES_ID.map((d, i) => {
-            const on = p.pattern[i];
-            const nth = p.pattern.slice(0, i + 1).filter(Boolean).length;
-            const key = on ? p.queue[nth - 1] : null;
-            const parts = key ? (p.days.find((x) => x.key === key)?.label ?? "").split(" - ") : [];
-            const sameHead = p.days.every((x) => x.label.split(" - ")[0] === parts[0]);
-            const label = key ? (sameHead ? parts[1] : parts[0]) : null;
-            return (
-              <div key={d} className={`rounded-xl p-2 text-center ${on ? "bg-ink text-white" : "bg-muted"}`}>
-                <p className="text-[11px] font-bold">{d.slice(0, 3)}</p>
-                <p className={`mt-0.5 truncate text-[11px] ${on ? "text-volt" : "text-muted-foreground"}`}>
-                  {label ?? "rest"}
-                </p>
-              </div>
-            );
-          })}
-        </div>
-
-        <p className="mt-4 text-sm text-muted-foreground">
-          <span className="font-bold text-foreground">{SCHEME_INFO[p.scheme].name}.</span> {SCHEME_INFO[p.scheme].rule}
-        </p>
-
-        <div className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {p.days.map((d, i) => (
-            <DayPreview key={d.key} day={d} n={i + 1} />
-          ))}
-        </div>
-      </div>
-    </div>
+      <Sheet
+        open={!!p && !target}
+        onOpenChange={(o) => !o && setOpenId(null)}
+        title={p?.name ?? ""}
+        description={p?.summary}
+        tall
+        footer={
+          p && (p.id !== activeId || planned) ? (
+            <Button type="button" disabled={pending} onClick={() => use(p.id)} size="touch" className="w-full font-semibold">
+              {planned ? `Stop the block plan and use ${p.name}` : `Use ${p.name}`}
+            </Button>
+          ) : undefined
+        }
+      >
+        {p && (
+          <div className="space-y-8">
+            <p className="text-sm text-muted-foreground">Tap an exercise to change it for good</p>
+            <p className="text-sm">
+              <span className="font-semibold">{SCHEME_INFO[p.scheme].name}.</span> {SCHEME_INFO[p.scheme].rule}
+            </p>
+            {p.days.map((d) => (
+              <section key={d.key} data-cat={d.category}>
+                <div className="flex items-center gap-3">
+                  <span className="h-5 w-1.5 rounded-full bg-volt" />
+                  <h3 className="min-w-0 flex-1 font-semibold">{d.label}</h3>
+                  <Link href={`/workout/${d.key}`} className="inline-flex h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors hover:bg-muted">
+                    Do it today
+                  </Link>
+                </div>
+                <ul className="mt-2">
+                  {d.items.map(([name, sets, reps, , , , ss], i) => (
+                    <li key={name + i}>
+                      <button
+                        type="button"
+                        onClick={() => setTarget({ dayKey: d.key, original: name })}
+                        aria-label={`Change ${nameIn(d.key, name)}`}
+                        className="-mx-2 flex w-[calc(100%+1rem)] items-center gap-3 rounded-lg p-2 text-left transition-colors hover:bg-muted"
+                      >
+                      <MuscleTile name={nameIn(d.key, name)} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-sm font-medium">{nameIn(d.key, name)}</span>
+                        <span className="block text-sm text-muted-foreground">
+                          {sets} × {fmtReps(reps)}
+                          {ss && `, superset ${ss}`}
+                          {nameIn(d.key, name) !== name && `, instead of ${name}`}
+                        </span>
+                      </span>
+                      <Repeat2 className="size-[18px] shrink-0 text-muted-foreground" strokeWidth={1.75} />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ))}
+          </div>
+        )}
+      </Sheet>
+      {target && targetDay && (
+        <ExercisePicker
+          swapFor={nameIn(target.dayKey, target.original)}
+          original={nameIn(target.dayKey, target.original) !== target.original ? target.original : null}
+          inWorkout={new Set(targetDay.items.filter((i) => i[0] !== target.original).map((i) => nameIn(target.dayKey, i[0])))}
+          cat={targetDay.category}
+          description={`For every ${targetDay.label.split(" - ")[0]} from now on`}
+          alwaysLabel={null}
+          onPick={swap}
+          onClose={() => setTarget(null)}
+        />
+      )}
+    </>
   );
 }

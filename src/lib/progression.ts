@@ -23,7 +23,7 @@ export function parseRepRange(target: string): [number, number] | null {
 }
 
 export function isTimed(target: string) {
-  return /dtk|detik/i.test(target);
+  return /dtk|detik|sec/i.test(target);
 }
 
 function increment(equipment: string, category: string, compound: boolean) {
@@ -58,7 +58,7 @@ export function suggestNext(input: {
   const { equipment, targetReps, scheme, last } = input;
   const range = parseRepRange(targetReps);
   const timed = isTimed(targetReps);
-  const unit = timed ? "dtk" : "reps";
+  const unit = timed ? "sec" : "reps";
   const weighted = !NO_WEIGHT.has(equipment);
 
   if (!last || last.length === 0) {
@@ -66,7 +66,9 @@ export function suggestNext(input: {
       weight: weighted ? input.fallbackWeight : null,
       reps: input.fallbackReps,
       kind: "start",
-      note: "Belum ada riwayat. Mulai dari saran ini, sisakan 2 rep di tiap set.",
+      note: input.fallbackWeight == null && weighted
+        ? "First time on this one. Pick a weight that leaves 2 reps in the tank."
+        : "No history yet. Start here and leave 2 reps in the tank.",
     };
   }
 
@@ -82,7 +84,7 @@ export function suggestNext(input: {
         weight: null,
         reps: next,
         kind: "increase",
-        note: `Terbaik terakhir ${maxReps}. Kejar ${next} di set pertama.`,
+        note: `Last best was ${maxReps}. Go for ${next} on your first set.`,
       };
     }
     const [lo, hi] = range;
@@ -92,8 +94,8 @@ export function suggestNext(input: {
         reps: hi,
         kind: "capped",
         note: timed
-          ? `Semua set sudah ${hi} dtk. Pindah ke variasi lebih sulit atau tambah beban di punggung.`
-          : `Semua set sudah ${hi} reps. Pakai band lebih berat, kurangi bantuan, atau ganti variasi lebih sulit.`,
+          ? `Every set reached ${hi} sec. Move to a harder variation or add weight.`
+          : `Every set reached ${hi} reps. Use a heavier band, less help, or a harder variation.`,
       };
     }
     const step = timed ? 5 : 1;
@@ -102,7 +104,7 @@ export function suggestNext(input: {
       weight: null,
       reps: next,
       kind: "hold",
-      note: `Tambah ${step} ${unit} per set sampai semua set ${hi} ${unit}.`,
+      note: `Add ${step} ${unit} per set until every set reaches ${hi}.`,
     };
   }
 
@@ -124,7 +126,7 @@ export function suggestNext(input: {
         weight: top,
         reps: hi,
         kind: "capped",
-        note: `Dumbbell sudah mentok ${DUMBBELL_MAX} kg. Tambah satu set, perlambat turunnya jadi 3 detik, atau pindah ke variasi barbell.`,
+        note: `Your dumbbells top out at ${DUMBBELL_MAX} kg. Add a set, lower for 3 seconds, or switch to a barbell variation.`,
       };
     }
     return {
@@ -133,8 +135,8 @@ export function suggestNext(input: {
       kind: "increase",
       note:
         scheme === "linear"
-          ? `Semua set tuntas. Naik ${inc} kg.`
-          : `Semua set kena ${hi} reps. Naik ke ${next} kg dan mulai lagi dari ${lo} reps.`,
+          ? `Every set done. Add ${inc} kg.`
+          : `Every set hit ${hi} reps. Go up to ${next} kg and restart at ${lo}.`,
     };
   }
 
@@ -145,7 +147,7 @@ export function suggestNext(input: {
       weight: next,
       reps: lo,
       kind: "reduce",
-      note: `Mayoritas set di bawah ${lo} reps. Turunkan ke ${next} kg, bangun lagi dengan form bersih.`,
+      note: `Most sets fell below ${lo} reps. Drop to ${next} kg and rebuild with clean form.`,
     };
   }
 
@@ -155,7 +157,15 @@ export function suggestNext(input: {
     kind: "hold",
     note:
       scheme === "linear"
-        ? `Belum tuntas di ${top} kg. Ulangi beban yang sama.`
-        : `Tetap ${top} kg. Tambah satu rep per set sampai semua set ${hi}.`,
+        ? `Not finished at ${top} kg yet. Repeat the same weight.`
+        : `Stay at ${top} kg. Add a rep per set until every set reaches ${hi}.`,
   };
+}
+
+/** "32,5" and "32.5" both mean 32.5. Empty or invalid input is null. */
+export function parseNum(s: string): number | null {
+  const t = s.trim().replace(",", ".");
+  if (t === "") return null;
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : null;
 }
