@@ -1,5 +1,7 @@
 "use client";
 
+import { OptionSelect } from "@/components/option-select";
+import { Button } from "@/components/ui/button";
 import { useEffect, useMemo, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import {
@@ -70,108 +72,61 @@ export function NutritionPlanner() {
 
   const dayTotal: Macro = sumMacro(perMeal.map((m) => m.total));
 
+  const totals = [
+    ["kcal", dayTotal.kcal, DAILY_TARGET.kcal],
+    ["g protein", dayTotal.p, DAILY_TARGET.p],
+    ["g carbs", dayTotal.c, DAILY_TARGET.c],
+  ] as const;
+
   return (
-    <div className="space-y-6">
-      {/* target vs total */}
-      <div className="rounded-sm border bg-card p-5">
-        <div className="grid grid-cols-3 gap-3 text-center">
-          {(
-            [
-              ["Kalori", dayTotal.kcal, DAILY_TARGET.kcal, "kkal"],
-              ["Protein", dayTotal.p, DAILY_TARGET.p, "g"],
-              ["Karbo", dayTotal.c, DAILY_TARGET.c, "g"],
-            ] as const
-          ).map(([label, val, target, unit]) => (
-            <div key={label} className="rounded-sm bg-muted/60 p-3">
-              <p className="eyebrow">
-                {label}
-              </p>
-              <p className="mt-1 text-xl font-semibold tabular-nums">
-                {r(val)}
-                <span className="text-sm font-normal text-muted-foreground">
-                  {" "}
-                  {unit}
-                </span>
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                target ~{target}
-              </p>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-xs text-muted-foreground">
-          Ganti bahan di dropdown — porsi & kalori dihitung ulang otomatis, dan{" "}
-          <b>total protein per makan tetap</b>. Pilih{" "}
-          <b>&ldquo;— tidak dipakai&rdquo;</b> untuk melewati satu bahan;
-          proteinnya otomatis pindah ke bahan lain di makan itu (mis. skip tahu →
-          gram ayam &amp; telur naik). Pilihanmu tersimpan di HP ini.
-        </p>
-      </div>
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-2">
+      <dl data-cat="CARDIO" className="panel grid grid-cols-3 gap-4 p-5 sm:p-8 xl:col-span-2">
+        {totals.map(([label, val, target]) => (
+          <div key={label}>
+            <dd className="num text-4xl leading-none sm:text-7xl">{r(val).toLocaleString("en-US")}</dd>
+            <dt className="mt-1.5 text-sm">{label}</dt>
+            <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-foreground/10">
+              <span className="block h-full rounded-full bg-volt" style={{ width: `${Math.min(100, (val / target) * 100)}%` }} />
+            </span>
+            <p className="mt-1.5 text-xs">target {target.toLocaleString("en-US")}</p>
+          </div>
+        ))}
+      </dl>
 
       {perMeal.map(({ meal, rows, total }) => (
-        <section
-          key={meal.id}
-          className="overflow-hidden rounded-sm border bg-card"
-        >
-          <div className="flex items-baseline justify-between border-b p-4">
-            <h2 className="text-lg font-semibold">
-              {meal.name}{" "}
-              <span className="text-sm font-normal text-muted-foreground">
-                {meal.time}
-              </span>
+        <section key={meal.id} className="card overflow-hidden">
+          <div className="flex items-baseline justify-between gap-4 px-5 pt-5 pb-2">
+            <h2 className="display text-3xl">
+              {meal.name} <span className="font-sans text-sm font-normal text-muted-foreground">{meal.time}</span>
             </h2>
-            <span className="font-mono text-sm tabular-nums text-muted-foreground">
-              {r(total.kcal)} kkal · P {r(total.p)} g
+            <span className="text-sm text-muted-foreground">
+              {r(total.kcal)} kcal, {r(total.p)} g protein
             </span>
           </div>
           <ul className="divide-y">
             {rows.map((row, i) => {
               const slot = meal.slots[i];
               const opts =
-                slot.kind === "protein"
-                  ? PROTEIN_FOODS
-                  : slot.kind === "carb"
-                    ? CARB_FOODS
-                    : slot.kind === "fruit"
-                      ? FRUIT_FOODS
-                      : null;
+                slot.kind === "protein" ? PROTEIN_FOODS : slot.kind === "carb" ? CARB_FOODS : slot.kind === "fruit" ? FRUIT_FOODS : null;
+              const off = row.foodId === "skip";
               return (
-                <li
-                  key={row.slotId}
-                  className={`flex items-center gap-3 p-4 ${
-                    row.foodId === "skip" ? "opacity-50" : ""
-                  }`}
-                >
-                  <div className="min-w-0 flex-1">
+                <li key={row.slotId} className="flex items-center gap-4 px-5 py-3">
+                  <div className={`min-w-0 flex-1 ${off ? "opacity-60" : ""}`}>
                     {opts ? (
-                      <select
-                        value={row.foodId}
-                        onChange={(e) =>
-                          setChoice((c) => ({
-                            ...c,
-                            [row.slotId]: e.target.value,
-                          }))
-                        }
-                        className="w-full rounded-md border bg-background px-2 py-1.5 text-sm font-medium outline-none focus:border-ring"
-                      >
-                        {opts.map((f) => (
-                          <option key={f.id} value={f.id}>
-                            {f.name}
-                          </option>
-                        ))}
-                        <option value="skip">— tidak dipakai</option>
-                      </select>
+                      <OptionSelect value={row.foodId} onChange={(v) => setChoice((c) => ({ ...c, [row.slotId]: v }))} label={`Food ${i + 1} in ${meal.name}`} options={[...opts.map((f) => ({ value: f.id, label: f.name })), { value: "skip", label: "Leave out" }]} className="w-full max-w-sm text-base font-medium" />
                     ) : (
-                      <p className="text-sm font-medium">{row.foodName}</p>
+                      <>
+                        <p className="font-medium">{row.foodName}</p>
+                        <p className="text-sm text-muted-foreground">{row.amount}</p>
+                      </>
                     )}
-                    <p className="mt-1 text-sm text-muted-foreground">
-                      {row.amount}
-                      {row.note ? ` — ${row.note}` : ""}
-                    </p>
+                    {row.note && <p className="text-sm text-muted-foreground">{row.note}</p>}
                   </div>
-                  <span className="shrink-0 text-right font-mono text-xs tabular-nums text-muted-foreground">
-                    {r(row.macro.kcal)} kkal
-                    <br />P {r(row.macro.p)} · K {r(row.macro.c)}
+                  <span className="shrink-0 text-right">
+                    {opts && <span className="num block text-lg leading-tight">{row.amount}</span>}
+                    <span className="block text-xs text-muted-foreground">
+                      {r(row.macro.kcal)} kcal, {r(row.macro.p)} g
+                    </span>
                   </span>
                 </li>
               );
@@ -180,21 +135,22 @@ export function NutritionPlanner() {
         </section>
       ))}
 
-      <section className="rounded-sm border bg-card p-5">
-        <h2 className="text-base font-semibold">Opsional (kalau lapar)</h2>
-        <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-muted-foreground">
+      <section className="card p-5">
+        <h2 className="font-semibold">Still hungry</h2>
+        <ul className="mt-2 list-disc space-y-1 pl-5 text-[15px] marker:text-muted-foreground">
           {OPTIONAL_ADDONS.map((o) => (
             <li key={o}>{o}</li>
           ))}
         </ul>
       </section>
 
-      <button
+      <Button
+        type="button"
         onClick={() => setChoice({})}
-        className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
+        variant="ghost" size="tap" className="px-3 text-muted-foreground hover:text-foreground"
       >
-        <RotateCcw className="size-4" /> Kembalikan ke template awal
-      </button>
+        <RotateCcw className="size-[18px]" strokeWidth={1.75} /> Reset my swaps
+      </Button>
     </div>
   );
 }

@@ -1,20 +1,22 @@
 "use client";
 
+import { OptionSelect } from "@/components/option-select";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Button } from "@/components/ui/button";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
+import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { savePlan } from "@/lib/actions";
 import { MAX_BLOCKS, planWeeks, type Block, type BlockPlan } from "@/lib/block-plan";
-import { PROGRAMS, programById } from "@/lib/programs";
+import { PROGRAMS } from "@/lib/programs";
 
-const dFmt = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short" });
+const dFmt = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short" });
 const parse = (iso: string) => {
   const [y, m, d] = iso.split("-").map(Number);
   return new Date(y, m - 1, d);
 };
 
-/** Contoh: PPL minggu ini, Upper/Lower minggu depan, lalu 5×5. */
 const EXAMPLE: Block[] = [
   { programId: "ppl", weeks: 4, deload: true },
   { programId: "upper-lower", weeks: 4, deload: true },
@@ -39,8 +41,6 @@ export function BlockPlanner({
   const dirty = JSON.stringify({ s: startISO, b: blocks }) !== JSON.stringify({ s: initial?.start, b: initial?.blocks });
 
   const weeks = useMemo(() => planWeeks({ start: startISO, blocks }), [startISO, blocks]);
-  const shortBlocks = blocks.some((b) => b.weeks < 3);
-  const totalWeeks = weeks.length;
 
   const set = (i: number, patch: Partial<Block>) =>
     setBlocks((bs) => bs.map((b, k) => (k === i ? { ...b, ...patch } : b)));
@@ -53,192 +53,132 @@ export function BlockPlanner({
       return n;
     });
 
-  function save() {
+  function store(plan: BlockPlan | null, done: string) {
     start(async () => {
-      await savePlan({ start: startISO, blocks });
-      toast.success("Rencana blok disimpan");
-      router.refresh();
-    });
-  }
-  function clear() {
-    start(async () => {
-      await savePlan(null);
-      setBlocks(EXAMPLE);
-      toast.success("Rencana dihapus, kembali ke program tunggal");
-      router.refresh();
+      try {
+        await savePlan(plan);
+        if (!plan) setBlocks(EXAMPLE);
+        toast.success(done);
+        router.refresh();
+      } catch {
+        toast.error("Couldn't save the plan", { description: "Check your connection and try again" });
+      }
     });
   }
 
   return (
-    <div className="space-y-4">
-      <div className="card space-y-4 p-4 sm:p-5">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-bold">Mulai</span>
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="card">
+        <div className="flex flex-wrap items-center gap-2 border-b p-5">
+          <span className="mr-2 font-medium">Start</span>
           {[
-            [thisMonday, "Minggu ini"],
-            [nextMonday, "Minggu depan"],
+            [thisMonday, "This week"],
+            [nextMonday, "Next week"],
+            ...(startISO !== thisMonday && startISO !== nextMonday ? [[startISO, "Started"]] : []),
           ].map(([iso, label]) => (
-            <button
+            <Button
               key={iso}
               type="button"
               aria-pressed={startISO === iso}
               onClick={() => setStartISO(iso)}
-              className={`h-10 rounded-full px-4 text-sm font-semibold ${
-                startISO === iso ? "bg-ink text-white" : "bg-muted"
-              }`}
+              variant={startISO === iso ? "default" : "secondary"}
+              size="tap"
             >
-              {label} · {dFmt.format(parse(iso))}
-            </button>
+              {label}, {dFmt.format(parse(iso))}
+            </Button>
           ))}
-          {startISO !== thisMonday && startISO !== nextMonday && (
-            <span className="rounded-full bg-muted px-3 py-2 text-sm">Mulai {dFmt.format(parse(startISO))}</span>
-          )}
         </div>
 
-        <ol className="space-y-3">
+        <ol className="divide-y">
           {blocks.map((b, i) => (
-            <li key={i} className="rounded-2xl bg-muted p-3 sm:p-4">
-              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-ink text-sm font-bold text-white">
-                  {i + 1}
-                </span>
-                <select
-                  value={b.programId}
-                  onChange={(e) => set(i, { programId: e.target.value })}
-                  aria-label={`Program blok ${i + 1}`}
-                  className="h-11 min-w-0 flex-1 rounded-xl border-2 border-input bg-card px-3 font-semibold outline-none focus:border-ink"
-                >
-                  {PROGRAMS.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
-                </select>
-                <div className="ml-auto flex items-center gap-1">
-                  <button type="button" aria-label="Naikkan" onClick={() => move(i, -1)} disabled={i === 0} className="grid size-10 place-items-center rounded-full hover:bg-card disabled:opacity-30">
-                    <ArrowUp className="size-4" />
-                  </button>
-                  <button type="button" aria-label="Turunkan" onClick={() => move(i, 1)} disabled={i === blocks.length - 1} className="grid size-10 place-items-center rounded-full hover:bg-card disabled:opacity-30">
-                    <ArrowDown className="size-4" />
-                  </button>
-                  <button
-                    type="button"
-                    aria-label="Hapus blok"
-                    onClick={() => setBlocks((bs) => bs.filter((_, k) => k !== i))}
-                    disabled={blocks.length === 1}
-                    className="grid size-10 place-items-center rounded-full text-destructive hover:bg-card disabled:opacity-30"
-                  >
-                    <Trash2 className="size-4" />
-                  </button>
-                </div>
+            <li key={i} className="p-5">
+              <div className="flex items-center gap-1">
+                <OptionSelect value={b.programId} onChange={(v) => set(i, { programId: v })} label={`Program for block ${i + 1}`} options={PROGRAMS.map((p) => ({ value: p.id, label: p.name }))} className="flex-1 text-base font-medium" />
+                <Button type="button" aria-label={`Move block ${i + 1} up`} onClick={() => move(i, -1)} disabled={i === 0} variant="ghost" size="icon-tap">
+                  <ArrowUp className="size-[18px]" strokeWidth={1.75} />
+                </Button>
+                <Button type="button" aria-label={`Move block ${i + 1} down`} onClick={() => move(i, 1)} disabled={i === blocks.length - 1} variant="ghost" size="icon-tap">
+                  <ArrowDown className="size-[18px]" strokeWidth={1.75} />
+                </Button>
+                <Button type="button" aria-label={`Delete block ${i + 1}`} onClick={() => setBlocks((bs) => bs.filter((_, k) => k !== i))} disabled={blocks.length === 1} variant="ghost" size="icon-tap">
+                  <Trash2 className="size-[18px]" strokeWidth={1.75} />
+                </Button>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-2 pl-0 sm:pl-12">
-                <label className="flex items-center gap-2 text-sm font-semibold">
-                  Lama
-                  <span className="flex items-center rounded-full bg-card">
-                    <button type="button" aria-label="Kurangi minggu" onClick={() => set(i, { weeks: Math.max(1, b.weeks - 1) })} className="grid size-10 place-items-center rounded-full text-lg">
-                      −
-                    </button>
-                    <span className="num w-16 text-center text-lg">{b.weeks} mgg</span>
-                    <button type="button" aria-label="Tambah minggu" onClick={() => set(i, { weeks: Math.min(12, b.weeks + 1) })} className="grid size-10 place-items-center rounded-full text-lg">
-                      +
-                    </button>
+              <div className="mt-3 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm">
+                <div className="flex items-center rounded-lg bg-muted" role="group" aria-label={`Length of block ${i + 1}`}>
+                  <Button type="button" aria-label="One week less" onClick={() => set(i, { weeks: Math.max(1, b.weeks - 1) })} variant="ghost" size="icon-tap" className="text-lg">
+                    −
+                  </Button>
+                  <span className="w-16 text-center">
+                    {b.weeks} {b.weeks === 1 ? "week" : "weeks"}
                   </span>
+                  <Button type="button" aria-label="One week more" onClick={() => set(i, { weeks: Math.min(12, b.weeks + 1) })} variant="ghost" size="icon-tap" className="text-lg">
+                    +
+                  </Button>
+                </div>
+                <label className="flex min-h-11 cursor-pointer items-center gap-2">
+                  <Checkbox checked={b.deload} onCheckedChange={(v) => set(i, { deload: v })} className="size-5" />
+                  then a deload week
                 </label>
-                <label className="flex cursor-pointer items-center gap-2 text-sm font-semibold">
-                  <input
-                    type="checkbox"
-                    checked={b.deload}
-                    onChange={(e) => set(i, { deload: e.target.checked })}
-                    className="size-5 accent-[var(--ink)]"
-                  />
-                  + 1 minggu deload
-                </label>
-                <span className="text-sm text-muted-foreground">{programById(b.programId).goal}</span>
               </div>
             </li>
           ))}
         </ol>
 
-        <div className="flex flex-wrap gap-2">
-          <button
+        <div className="space-y-4 border-t p-5">
+          <Button
             type="button"
             onClick={() => setBlocks((bs) => [...bs, { programId: "ppl", weeks: 4, deload: true }])}
             disabled={blocks.length >= MAX_BLOCKS}
-            className="inline-flex h-11 items-center gap-2 rounded-full bg-muted px-4 text-sm font-semibold disabled:opacity-40"
+            variant="secondary" size="tap"
           >
-            <Plus className="size-4" /> Tambah blok
-          </button>
-          <button
-            type="button"
-            onClick={() => setBlocks((bs) => bs.map((b) => ({ ...b, weeks: 1, deload: false })))}
-            className="h-11 rounded-full bg-muted px-4 text-sm font-semibold"
-          >
-            Ganti tiap minggu
-          </button>
-        </div>
-
-        {shortBlocks && (
-          <p className="flex gap-2 rounded-2xl bg-volt p-3 text-sm">
-            <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-            <span>
-              Ganti program tiap minggu membuat progres susah diukur: beban belum sempat naik sebelum
-              menunya berubah. Saran: blok 3–6 minggu. Riwayat beban tetap tersimpan per gerakan,
-              jadi squat di PPL dan di 5×5 tetap satu grafik.
-            </span>
-          </p>
-        )}
-
-        <div className="flex flex-wrap gap-2 border-t pt-4">
-          <button
-            type="button"
-            onClick={save}
-            disabled={pending || !dirty}
-            className="h-12 rounded-2xl bg-volt px-6 font-bold disabled:opacity-50"
-          >
-            {initial ? "Simpan perubahan" : "Aktifkan rencana"}
-          </button>
-          {initial && (
-            <button type="button" onClick={clear} disabled={pending} className="h-12 rounded-2xl bg-muted px-5 font-semibold">
-              Hapus rencana
-            </button>
+            <Plus className="size-[18px]" strokeWidth={1.75} /> Add a block
+          </Button>
+          {blocks.some((b) => b.weeks < 3) && (
+            <p className="text-sm text-muted-foreground">
+              Blocks under 3 weeks are hard to measure, because the weights barely have time to go up. 3 to 6 weeks works better.
+            </p>
           )}
-          <span className="self-center text-sm text-muted-foreground">Total {totalWeeks} minggu</span>
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              type="button"
+              onClick={() => store({ start: startISO, blocks }, "Plan saved")}
+              disabled={pending || !dirty}
+              size="touch" className="px-6 font-semibold"
+            >
+              {initial ? "Save changes" : "Start this plan"}
+            </Button>
+            {initial && (
+              <Button
+                type="button"
+                onClick={() => store(null, "Plan deleted. You're back on one program")}
+                disabled={pending}
+                variant="ghost" size="touch" className="text-muted-foreground hover:text-foreground"
+              >
+                Delete plan
+              </Button>
+            )}
+          </div>
         </div>
       </div>
 
-      {/* timeline */}
-      <div className="card p-4 sm:p-5">
-        <h3 className="display text-2xl">Timeline</h3>
-        <ol className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {weeks.map((w) => {
-            const now = w.monday === todayMonday;
-            const past = w.monday < todayMonday;
-            return (
-              <li
-                key={w.monday}
-                className={`flex items-center gap-3 rounded-xl p-3 text-sm ${
-                  now ? "bg-ink text-white" : w.deload ? "bg-volt" : "bg-muted"
-                } ${past ? "opacity-50" : ""}`}
-              >
-                <span className="num w-14 shrink-0 text-base">{dFmt.format(parse(w.monday))}</span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate font-semibold">
-                    {w.deload ? "Deload · " : ""}
-                    {w.program.name}
-                  </span>
-                  <span className={`block text-xs ${now ? "text-white/60" : "opacity-70"}`}>
-                    Blok {w.blockIndex + 1} · minggu {w.weekInBlock}/{w.blockWeeks}
-                    {now ? " · sekarang" : ""}
-                  </span>
-                </span>
-              </li>
-            );
-          })}
+      <div className="card p-5">
+        <h3 className="font-semibold">
+          {weeks.length} {weeks.length === 1 ? "week" : "weeks"}
+        </h3>
+        <ol className="mt-2 divide-y">
+          {weeks.map((w) => (
+            <li key={w.monday} className={`flex items-baseline gap-4 py-2.5 text-sm ${w.monday < todayMonday ? "opacity-50" : ""}`}>
+              <span className="w-14 shrink-0 text-muted-foreground">{dFmt.format(parse(w.monday))}</span>
+              <span className={`min-w-0 flex-1 truncate ${w.monday === todayMonday ? "font-semibold" : ""}`}>
+                {w.program.name}
+                {w.deload ? ", deload" : ""}
+              </span>
+              <span className="shrink-0 text-muted-foreground">{w.monday === todayMonday ? "Now" : `${w.weekInBlock}/${w.blockWeeks}`}</span>
+            </li>
+          ))}
         </ol>
-        <p className="mt-3 text-sm text-muted-foreground">
-          Setelah blok terakhir selesai, program blok terakhir dipakai terus sampai rencana diubah.
-        </p>
+        <p className="mt-3 text-sm text-muted-foreground">After the last block its program keeps running until you change the plan.</p>
       </div>
     </div>
   );

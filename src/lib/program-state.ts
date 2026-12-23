@@ -1,29 +1,51 @@
 import { cookies } from "next/headers";
 import { db } from "@/lib/db";
 import { libraryEntry, toDbRow } from "@/lib/library";
-import { programById, type Program } from "@/lib/programs";
+import { programById, PROGRAMS, type Program } from "@/lib/programs";
 import { parsePlan, PLAN_COOKIE, slotFor, type BlockPlan, type WeekSlot } from "@/lib/block-plan";
 import { getSetting, setSetting } from "@/lib/settings";
 
 export const PROGRAM_COOKIE = "program";
 
-/** Pastikan baris Exercise ada untuk nama-nama ini. Mengembalikan nama -> id. */
+/**
+ * Make sure an Exercise row exists for each name. Returns name -> id.
+ * Safe when two requests run at once: the insert skips names the other one just added.
+ */
 export async function ensureExercises(names: string[]) {
   const unique = [...new Set(names)];
-  const existing = await db.exercise.findMany({ where: { name: { in: unique } } });
-  const map = new Map(existing.map((e) => [e.name, e.id]));
-  for (const name of unique) {
-    if (map.has(name)) continue;
-    const entry = libraryEntry(name);
-    if (!entry) throw new Error(`Gerakan tidak ada di pustaka: ${name}`);
-    const rec = await db.exercise.upsert({
-      where: { name },
-      create: toDbRow(entry),
-      update: {},
+  const find = () => db.exercise.findMany({ where: { name: { in: unique } }, select: { id: true, name: true } });
+  let rows = await find();
+  const missing = unique.filter((n) => !rows.some((r) => r.name === n));
+  if (missing.length) {
+    const data = missing.map((name) => {
+      const entry = libraryEntry(name);
+      if (!entry) throw new Error(`Exercise is not in the library: ${name}`);
+      return toDbRow(entry);
     });
-    map.set(name, rec.id);
+    await db.exercise.createMany({ data, skipDuplicates: true });
+    rows = await find();
   }
-  return map;
+  return new Map(rows.map((r) => [r.name, r.id]));
+}
+
+const SWAPS_KEY = "program-swaps";
+
+/** Swaps kept for every session: dayExerciseId -> exercise name. */
+export async function programSwaps(): Promise<Record<string, string>> {
+  try {
+    const raw = await getSetting(SWAPS_KEY);
+    const v = raw ? JSON.parse(raw) : {};
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+export async function saveProgramSwap(dayExerciseId: string, name: string | null) {
+  const all = { ...(await programSwaps()) };
+  if (name) all[dayExerciseId] = name;
+  else delete all[dayExerciseId];
+  await setSetting(SWAPS_KEY, JSON.stringify(all));
 }
 
 /**
@@ -44,7 +66,8 @@ export async function ensureProgramDays(program: Program) {
   let order = (maxOrder._max.order ?? 0) + 1;
 
   for (const d of missing) {
-    await db.workoutDay.create({
+    await db.workoutDay
+      .create({
       data: {
         key: d.key,
         label: d.label,
@@ -62,8 +85,23 @@ export async function ensureProgramDays(program: Program) {
           })),
         },
       },
-    });
+      })
+      .catch((e: { code?: string }) => {
+        if (e.code !== "P2002") throw e; // another request created this day first
+      });
   }
+}
+
+const PICK_KEY = "today-pick";
+
+/** The workout chosen for this date instead of the scheduled one. */
+export async function pickedDay(dateISO: string): Promise<string | null> {
+  const [date, key] = ((await getSetting(PICK_KEY)) ?? "").split(":");
+  return date === dateISO && PROGRAMS.some((p) => p.days.some((d) => d.key === key)) ? key : null;
+}
+
+export async function savePickedDay(dateISO: string, key: string | null) {
+  await setSetting(PICK_KEY, key ? `${dateISO}:${key}` : "");
 }
 
 export type ActiveContext = {

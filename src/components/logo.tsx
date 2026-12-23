@@ -1,11 +1,8 @@
-/**
- * Logo Logbook: barbell yang menanjak — beban naik, grafik naik.
- * Kotak tinta + barbell volt. Versi `mark` saja atau dengan wordmark.
- */
+/** Logbook mark: a barbell on its way up. */
 export function LogoMark({ className = "size-8" }: { className?: string }) {
   return (
     <svg viewBox="0 0 64 64" className={className} aria-hidden>
-      <rect width="64" height="64" rx="15" fill="var(--ink)" />
+      <rect width="64" height="64" rx="14" fill="#141414" />
       <g transform="rotate(-32 32 32)" fill="var(--volt)">
         <rect x="8" y="30" width="48" height="4" rx="2" />
         <rect x="14" y="20" width="6" height="24" rx="2" />
@@ -17,13 +14,11 @@ export function LogoMark({ className = "size-8" }: { className?: string }) {
   );
 }
 
-export function Logo({ className = "" }: { className?: string }) {
+export function Logo() {
   return (
-    <span className={`inline-flex items-center gap-2 ${className}`}>
+    <span className="flex items-center gap-2.5">
       <LogoMark />
-      <span className="display text-2xl leading-none">
-        Log<span className="logo-accent">book</span>
-      </span>
+      <span className="display text-2xl">Logbook</span>
     </span>
   );
 }

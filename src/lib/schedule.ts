@@ -1,13 +1,13 @@
 import { programById, type Program } from "@/lib/programs";
 
-export const DAY_NAMES_ID = [
-  "Senin",
-  "Selasa",
-  "Rabu",
-  "Kamis",
-  "Jumat",
-  "Sabtu",
-  "Minggu",
+export const DAY_NAMES = [
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+  "Sunday",
 ];
 
 /** Index 0=Senin ... 6=Minggu dari Date. */

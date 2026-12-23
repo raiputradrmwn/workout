@@ -85,7 +85,7 @@ export async function exerciseProgress(): Promise<ExerciseProgress[]> {
         };
       });
     const metric = (p: ProgressPoint) => (acc.weighted ? (p.e1rm ?? 0) : p.topReps);
-    const bestP = points.reduce((a, b) => (metric(b) >= metric(a) ? b : a));
+    const bestP = points.reduce((a, b) => (metric(b) > metric(a) ? b : a));
     out.push({
       exerciseId: id,
       name: acc.name,
