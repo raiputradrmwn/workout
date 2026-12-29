@@ -38,6 +38,10 @@ export type Program = {
   /** Urutan hari dalam seminggu (dipakai mengisi slot latihan). */
   queue: string[];
   days: ProgramDay[];
+  /** Shown instead of the number of days when it changes from week to week. */
+  daysNote?: string;
+  /** Days at the office this week (0 = Monday): a skipped workout never moves onto them. */
+  office?: number[];
 };
 
 export const SCHEME_INFO: Record<Scheme, { name: string; rule: string }> = {
@@ -360,7 +364,101 @@ const HYBRID: Program = {
   ],
 };
 
-export const PROGRAMS: Program[] = [PPL, UPPER_LOWER, FULL_BODY, STRENGTH, HYBRID];
+/**
+ * Follows a three-week shift rota (lib/shifts.ts). Pattern and queue below are the middle case;
+ * the week's own shift replaces them. The night days repeat the main lifts in the same rep range,
+ * so the weights carry straight on.
+ */
+const SHIFT_WORK: Program = {
+  id: "shift",
+  name: "Shift Work",
+  short: "SHIFT",
+  goal: "Strength + muscle around your shifts",
+  summary:
+    "Your training days follow your shift. Four workouts in a shift 2 week, three in shift 1 around your office days, two short ones in shift 3. Each full body day covers legs, a press and a pull, so a missed day costs little.",
+  scheme: "double",
+  pattern: [true, false, true, false, true, false, false],
+  queue: ["SH_A", "SH_B", "SH_C"],
+  daysNote: "2 to 4",
+  days: [
+    {
+      key: "SH_A",
+      label: "Full A - Squat & bench",
+      category: "FULL",
+      items: [
+        ["Barbell Back Squat", 3, "5-8", 150, 35, 5],
+        ["Barbell Bench Press", 4, "5-8", 150, 55, 5],
+        ["One-arm Dumbbell Row", 3, "10-12", 75, 12, 10],
+        ["Dumbbell Lateral Raise", 3, "12-20", 45, 5, 15, "A"],
+        ["Dumbbell Skull Crusher", 3, "8-12", 45, 8, 10, "A"],
+      ],
+    },
+    {
+      key: "SH_B",
+      label: "Full B - Hinge & pull-up",
+      category: "FULL",
+      items: [
+        ["Romanian Deadlift", 3, "6-10", 120, 35, 8],
+        ["Pull-up", 4, "AMRAP", 120, null, 5],
+        ["Barbell Overhead Press", 3, "6-10", 120, 22.5, 6],
+        ["Dumbbell Reverse Lunge", 2, "10-12 / leg", 75, 8, 10],
+        ["Dumbbell Biceps Curl", 3, "10-15", 45, 8, 12, "A"],
+        ["Band Face Pull", 3, "15-20", 45, null, 18, "A"],
+      ],
+    },
+    {
+      key: "SH_C",
+      label: "Full C - Row & glutes",
+      category: "FULL",
+      items: [
+        ["Barbell Bent-over Row", 4, "5-8", 120, 45, 6],
+        ["Incline Dumbbell Press", 3, "8-12", 90, 10, 10],
+        ["Barbell Hip Thrust", 3, "10-15", 90, 35, 12],
+        ["Bulgarian Split Squat", 2, "8-12 / leg", 75, 8, 10],
+        ["Standing Calf Raise", 3, "12-20", 45, 12, 15, "A"],
+        ["Hanging Knee Raise", 3, "10-15", 45, null, 12, "A"],
+      ],
+    },
+    {
+      key: "SH_D",
+      label: "Upper D - Shoulders & arms",
+      category: "UPPER",
+      items: [
+        ["Arnold Press", 3, "10-15", 75, 8, 12],
+        ["Band Lat Pulldown", 3, "12-15", 60, null, 13],
+        ["Feet-Elevated Push-up", 3, "AMRAP", 75, null, 12],
+        ["Incline Dumbbell Curl", 3, "10-15", 45, 6, 12, "A"],
+        ["Band Triceps Pushdown", 3, "15-20", 45, null, 16, "A"],
+      ],
+    },
+    {
+      key: "SH_N1",
+      label: "Night A - Squat & bench",
+      category: "FULL",
+      items: [
+        ["Barbell Back Squat", 2, "5-8", 150, 35, 5],
+        ["Barbell Bench Press", 2, "5-8", 150, 55, 5],
+        ["One-arm Dumbbell Row", 2, "10-12", 75, 12, 10],
+        ["Dumbbell Lateral Raise", 2, "12-20", 45, 5, 15, "A"],
+        ["Plank", 2, "40-60 sec", 45, null, 45, "A"],
+      ],
+    },
+    {
+      key: "SH_N2",
+      label: "Night B - Hinge & pull-up",
+      category: "FULL",
+      items: [
+        ["Romanian Deadlift", 2, "6-10", 120, 35, 8],
+        ["Pull-up", 2, "AMRAP", 120, null, 5],
+        ["Barbell Overhead Press", 2, "6-10", 120, 22.5, 6],
+        ["Dumbbell Biceps Curl", 2, "10-15", 45, 8, 12, "A"],
+        ["Band Face Pull", 2, "15-20", 45, null, 18, "A"],
+      ],
+    },
+  ],
+};
+
+export const PROGRAMS: Program[] = [SHIFT_WORK, PPL, UPPER_LOWER, FULL_BODY, STRENGTH, HYBRID];
 
 /** Huruf superset untuk gerakan ke-`order` di hari `dayKey` (kalau namanya cocok). */
 export function supersetOf(dayKey: string, order: number, name: string): string | null {

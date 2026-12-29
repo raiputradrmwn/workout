@@ -58,7 +58,7 @@ export function ProgramPicker({
 
   return (
     <>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {PROGRAMS.map((x) => (
           <li key={x.id}>
             <button type="button" onClick={() => setOpenId(x.id)} className={`flex h-full w-full flex-col gap-5 rounded-2xl bg-card p-5 text-left transition-colors hover:bg-muted ${x.id === activeId ? "outline-2 outline-foreground" : ""}`}>
@@ -72,7 +72,7 @@ export function ProgramPicker({
               <span className="min-w-0 flex-1">
                 <span className="display block text-3xl">{x.name}</span>
                 <span className="mt-1 block text-sm text-muted-foreground">
-                  {daysPerWeek(x)} days a week. {x.goal}
+                  {x.daysNote ?? daysPerWeek(x)} days a week. {x.goal}
                 </span>
               </span>
               <span className="flex items-center justify-between text-sm font-medium">

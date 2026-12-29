@@ -39,7 +39,7 @@ export function mondayOf(d: Date): Date {
 export function weekPlan(
   date: Date,
   skippedISO: Set<string>,
-  program: Pick<Program, "pattern" | "queue"> = programById(null),
+  program: Pick<Program, "pattern" | "queue" | "office"> = programById(null),
 ): { iso: string; key: string | null; skipped: boolean }[] {
   const mon = mondayOf(date);
   const out: { iso: string; key: string | null; skipped: boolean }[] = [];
@@ -54,7 +54,7 @@ export function weekPlan(
     if (skipped) {
       if (slot) owed++;
       out.push({ iso, key: null, skipped });
-    } else if ((slot || owed > 0) && qi < program.queue.length) {
+    } else if ((slot || (owed > 0 && !program.office?.includes(i))) && qi < program.queue.length) {
       if (!slot) owed--;
       out.push({ iso, key: program.queue[qi++], skipped });
     } else out.push({ iso, key: null, skipped });
@@ -65,7 +65,7 @@ export function weekPlan(
 export function effectiveDayKey(
   date: Date,
   skippedISO: Set<string>,
-  program?: Pick<Program, "pattern" | "queue">,
+  program?: Pick<Program, "pattern" | "queue" | "office">,
 ): string | null {
   return weekPlan(date, skippedISO, program)[mondayIndex(date)].key;
 }
