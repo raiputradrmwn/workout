@@ -7,6 +7,7 @@ import { isoLocal, startOfToday, TREADMILL_DEFAULT } from "@/lib/schedule";
 import { programById, PROGRAMS } from "@/lib/programs";
 import { parsePlan, PLAN_COOKIE, serializePlan, type BlockPlan } from "@/lib/block-plan";
 import { setSetting } from "@/lib/settings";
+import { parseShifts, SHIFTS_KEY, type ShiftSettings } from "@/lib/shifts";
 import { ensureExercises, ensureProgramDays, PROGRAM_COOKIE, savePickedDay, saveProgramSwap } from "@/lib/program-state";
 import { buildSessionView, savedSwapIds } from "@/lib/session-view";
 import { MAX_SETS, parseEdits, serializeEdits, type SessionEdits, type Slot } from "@/lib/session-edits";
@@ -382,6 +383,12 @@ export async function treadmillSuggestion(): Promise<
     note = `Keep these settings. ${toNext} more ${toNext === 1 ? "session" : "sessions"} until the next step up.`;
   }
   return { incline, speed, minutes, note };
+}
+
+/** Save the shift rota and the office days. */
+export async function saveShifts(s: ShiftSettings) {
+  await setSetting(SHIFTS_KEY, JSON.stringify(parseShifts(JSON.stringify(s))));
+  revalidatePath("/", "layout");
 }
 
 /** Simpan / hapus rencana blok (mesocycle). `null` = kembali ke program tunggal. */

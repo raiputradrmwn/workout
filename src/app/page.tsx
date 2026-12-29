@@ -10,6 +10,7 @@ import { DAY_NAMES, effectiveDayKey, isoLocal, mondayIndex, mondayOf, startOfTod
 import { getActiveContext, pickedDay } from "@/lib/program-state";
 import { dayLabel, daysPerWeek, fmtReps, PROGRAMS } from "@/lib/programs";
 import { motivation } from "@/lib/motivation";
+import { SHIFTS } from "@/lib/shifts";
 import { muscleLoad } from "@/lib/muscles";
 import { buildDayPreview, buildSessionView } from "@/lib/session-view";
 import type { Slot } from "@/lib/session-edits";
@@ -77,7 +78,7 @@ export default async function TodayPage() {
 
   const status = dayKey
     ? dateFmt.format(now)
-    : `${skippedToday ? "Today is skipped" : "Rest day"}. Next up ${nextIdx >= 0 ? DAY_NAMES[nextIdx] : "on Monday"}`;
+    : `${skippedToday ? "Today is skipped" : program.office?.includes(todayIdx) ? "Office day" : "Rest day"}. Next up ${nextIdx >= 0 ? DAY_NAMES[nextIdx] : "on Monday"}`;
   const quiet = "inline-flex h-12 items-center justify-center rounded-xl bg-muted px-5 font-medium transition-colors hover:bg-secondary";
 
   return (
@@ -85,6 +86,11 @@ export default async function TodayPage() {
       <section data-cat={view?.day.category} className="panel relative grid overflow-hidden lg:min-h-[calc(100dvh-13rem)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <div className="z-10 flex flex-col p-5 sm:p-8 lg:p-10 xl:p-12">
           <p className="font-medium">{status}</p>
+          {ctx.shift && (
+            <p className="mt-1 text-muted-foreground">
+              Shift {ctx.shift}, {SHIFTS[ctx.shift].hours}. Best time to train {SHIFTS[ctx.shift].train}
+            </p>
+          )}
           <h1 className="display mt-3 text-8xl leading-[0.9] sm:text-9xl xl:text-[11rem] 2xl:text-[14rem]">{name}</h1>
           {focus && <p className="mt-5 text-2xl font-medium xl:mt-8">{focus}</p>}
           <BodyMap load={muscleLoad(slots)} label={`Muscles in ${name}`} className="my-6 h-72 gap-4 sm:h-96 lg:hidden" />
@@ -136,7 +142,7 @@ export default async function TodayPage() {
             const did = trained.get(w.iso);
             const key = did?.key ?? (today ? dayKey : w.key);
             const d = key ? info.get(key) : undefined;
-            const label = did ? dayLabel(did.key, did.label) : d ? d.label : w.skipped ? "Skipped" : "Rest";
+            const label = did ? dayLabel(did.key, did.label) : d ? d.label : w.skipped ? "Skipped" : program.office?.includes(i) ? "Office" : "Rest";
             return (
               <li key={w.iso} data-cat={did?.category ?? d?.category} aria-current={today ? "date" : undefined} aria-label={`${DAY_NAMES[i]}: ${label}${did ? ", done" : ""}`}>
                 <span className={`block h-1.5 rounded-full ${did ? "bg-volt" : key ? "bg-volt opacity-35" : "bg-foreground/8"}`} />

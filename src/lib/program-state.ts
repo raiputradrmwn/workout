@@ -4,6 +4,7 @@ import { libraryEntry, toDbRow } from "@/lib/library";
 import { programById, PROGRAMS, type Program } from "@/lib/programs";
 import { parsePlan, PLAN_COOKIE, slotFor, type BlockPlan, type WeekSlot } from "@/lib/block-plan";
 import { getSetting, setSetting } from "@/lib/settings";
+import { forShift, parseShifts, SHIFT_PROGRAM_ID, SHIFTS_KEY, shiftOn, type ShiftId } from "@/lib/shifts";
 
 export const PROGRAM_COOKIE = "program";
 
@@ -110,6 +111,8 @@ export type ActiveContext = {
   slot: WeekSlot | null;
   /** Rencana blok sudah lewat; program blok terakhir dipakai terus. */
   finished: boolean;
+  /** This week's shift, when the active program follows the shift rota. */
+  shift: ShiftId | null;
 };
 
 /** Program aktif untuk tanggal tertentu: dari rencana blok kalau ada, kalau tidak dari pilihan tunggal. */
@@ -125,17 +128,24 @@ async function stored(key: string): Promise<string | undefined> {
 export async function getActiveContext(date = new Date()): Promise<ActiveContext> {
   const plan = parsePlan(await stored(PLAN_COOKIE));
   const hit = plan ? slotFor(plan, date) : null;
-  const program = hit ? hit.slot.program : programById(await stored(PROGRAM_COOKIE));
-  await ensureProgramDays(program);
-  return { program, plan, slot: hit?.slot ?? null, finished: hit?.finished ?? false };
+  const base = hit ? hit.slot.program : programById(await stored(PROGRAM_COOKIE));
+  await ensureProgramDays(base);
+  const shifts = base.id === SHIFT_PROGRAM_ID ? parseShifts(await getSetting(SHIFTS_KEY)) : null;
+  return {
+    program: shifts ? forShift(base, date, shifts) : base,
+    plan,
+    slot: hit?.slot ?? null,
+    finished: hit?.finished ?? false,
+    shift: shifts && shiftOn(date, shifts),
+  };
 }
 
 export async function getActiveProgram(date = new Date()): Promise<Program> {
   return (await getActiveContext(date)).program;
 }
 
-/** Apakah tanggal ini jatuh di minggu deload rencana blok. */
-export async function isDeloadWeek(date: Date): Promise<boolean> {
+/** Tells for any date whether it falls in a deload week of the block plan. */
+export async function deloadWeeks(): Promise<(date: Date) => boolean> {
   const plan = parsePlan(await stored(PLAN_COOKIE));
-  return !!(plan && slotFor(plan, date)?.slot.deload);
+  return (date) => !!(plan && slotFor(plan, date)?.slot.deload);
 }

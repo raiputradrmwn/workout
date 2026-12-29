@@ -5,7 +5,7 @@ import { performanceBefore } from "@/lib/performance";
 import { dayLabel, programForDay, supersetOf } from "@/lib/programs";
 import { isTimed, suggestNext } from "@/lib/progression";
 import { applyDeload } from "@/lib/block-plan";
-import { ensureExercises, isDeloadWeek, programSwaps } from "@/lib/program-state";
+import { deloadWeeks, ensureExercises, programSwaps } from "@/lib/program-state";
 import { startOfToday } from "@/lib/schedule";
 import { parseEdits, targetFor, type SessionEdits, type Slot } from "@/lib/session-edits";
 
@@ -39,10 +39,11 @@ async function buildSlots(day: DayRow, edits: SessionEdits, logs: Log[], date: D
   const ids = [...new Set(seeds.map((s) => s.exerciseId))];
   const byId = new Map<string, Exercise>(day.exercises.map((de) => [de.exerciseId, de.exercise]));
   const missing = ids.filter((id) => !byId.has(id));
-  const [rows, perf, deload] = await Promise.all([
+  const isDeload = await deloadWeeks();
+  const deload = isDeload(date);
+  const [rows, perf] = await Promise.all([
     missing.length ? db.exercise.findMany({ where: { id: { in: missing } } }) : [],
-    performanceBefore(ids, startOfToday(date)),
-    isDeloadWeek(date),
+    performanceBefore(ids, startOfToday(date), isDeload),
   ]);
   for (const e of rows) byId.set(e.id, e);
 

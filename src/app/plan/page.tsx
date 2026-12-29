@@ -4,12 +4,16 @@ import { ArrowRight, Check } from "lucide-react";
 import { BlockPlanner } from "@/components/block-planner";
 import { PageHeader } from "@/components/page-header";
 import { ProgramPicker } from "@/components/program-picker";
+import { ShiftPlanner } from "@/components/shift-planner";
 import { db } from "@/lib/db";
 import { toggleSkipDay } from "@/lib/actions";
 import { DAY_NAMES, isoLocal, mondayIndex, mondayOf, weekPlan } from "@/lib/schedule";
 import { getActiveContext, programSwaps } from "@/lib/program-state";
 import { BodyMap } from "@/components/body-map";
 import { muscleLoad } from "@/lib/muscles";
+import { planWeeks } from "@/lib/block-plan";
+import { getSetting } from "@/lib/settings";
+import { parseShifts, SHIFT_PROGRAM_ID, SHIFTS, SHIFTS_KEY } from "@/lib/shifts";
 import { dayLabel, daysPerWeek, fmtReps, PROGRAMS, SCHEME_INFO, supersetOf } from "@/lib/programs";
 
 export const dynamic = "force-dynamic";
@@ -23,7 +27,7 @@ export default async function PlanPage() {
   const program = ctx.program;
   const weekStart = mondayOf(now);
   const weekEnd = new Date(weekStart.getTime() + 7 * 86400000);
-  const [days, skippedRows, sessions, swaps, dayExercises] = await Promise.all([
+  const [days, skippedRows, sessions, swaps, dayExercises, shifts] = await Promise.all([
     db.workoutDay.findMany({
       where: { key: { in: program.days.map((d) => d.key) } },
       include: { exercises: { orderBy: { order: "asc" }, include: { exercise: true } } },
@@ -35,7 +39,9 @@ export default async function PlanPage() {
     }),
     programSwaps(),
     db.dayExercise.findMany({ select: { id: true, day: { select: { key: true } }, exercise: { select: { name: true } } } }),
+    getSetting(SHIFTS_KEY).then(parseShifts),
   ]);
+  const shiftBlock = ctx.plan && planWeeks(ctx.plan).find((w) => w.program.id === SHIFT_PROGRAM_ID);
   const swapped = Object.fromEntries(
     dayExercises.flatMap((d) => (swaps[d.id] ? [[`${d.day.key}:${d.exercise.name}`, swaps[d.id]]] : [])),
   );
@@ -50,7 +56,8 @@ export default async function PlanPage() {
         <PageHeader title={program.name}>
           {daysPerWeek(program)} days a week
           {ctx.slot && !ctx.finished && `, block ${ctx.slot.blockIndex + 1}, week ${ctx.slot.weekInBlock} of ${ctx.slot.blockWeeks}`}
-          {ctx.slot?.deload && ", deload"}. {scheme.rule}
+          {ctx.slot?.deload && ", deload"}
+          {ctx.shift && `, shift ${ctx.shift}, train at ${SHIFTS[ctx.shift].train}`}. {scheme.rule}
         </PageHeader>
 
         <section aria-label="This week" className="hidden min-h-[34rem] gap-2 xl:flex">
@@ -67,7 +74,7 @@ export default async function PlanPage() {
               return (
                 <article key={iso} className="card flex min-w-20 flex-1 flex-col p-4 text-muted-foreground">
                   <h3 className="font-medium">{DAY_NAMES[i].slice(0, 3)}</h3>
-                  <p className="mt-1">{skipped ? "Skipped" : "Rest"}</p>
+                  <p className="mt-1">{skipped ? "Skipped" : program.office?.includes(i) ? "Office" : "Rest"}</p>
                   {skipped && iso >= todayISO && (
                     <form action={toggleSkipDay.bind(null, iso)} className="mt-auto">
                       <Button type="submit" variant="ghost" size="tap" className="px-2">Undo</Button>
@@ -126,7 +133,7 @@ export default async function PlanPage() {
                   <span className={`h-8 w-1.5 shrink-0 rounded-full ${day || other ? "bg-volt" : "bg-muted"}`} />
                   <span className="min-w-0 flex-1">
                     <span className={`block truncate ${day || other ? "font-medium" : "text-muted-foreground"}`}>
-                      {other ? dayLabel(other.key, other.label) : skipped ? "Skipped" : (info?.label ?? "Rest")}
+                      {other ? dayLabel(other.key, other.label) : skipped ? "Skipped" : (info?.label ?? (program.office?.includes(i) ? "Office" : "Rest"))}
                     </span>
                     {other ? (
                       <span className="block text-sm text-muted-foreground">Planned: {info?.label ?? "rest"}</span>
@@ -175,6 +182,21 @@ export default async function PlanPage() {
         </section>
         <p className="text-sm text-muted-foreground">Skip a day and that workout moves to the next one. The week resets on Monday.</p>
       </div>
+
+      {(ctx.shift || shiftBlock) && (
+        <section>
+          <h2 className="display text-4xl">Your shifts</h2>
+          <p className="mt-1 mb-4 max-w-2xl text-sm text-muted-foreground">
+            The rota runs shift 2, shift 1, shift 3. Change this week if your schedule moves, and the weeks after it follow.
+          </p>
+          <ShiftPlanner
+            key={JSON.stringify(shifts)}
+            initial={shifts}
+            thisMonday={isoLocal(weekStart)}
+            startsOn={!ctx.shift && shiftBlock ? shiftBlock.monday : null}
+          />
+        </section>
+      )}
 
       <section>
         <h2 className="display text-4xl">Programs</h2>
