@@ -5,6 +5,7 @@ import { BodyMap, MuscleTile } from "@/components/body-map";
 import { WorkoutChooser } from "@/components/workout/workout-chooser";
 import { db } from "@/lib/db";
 import { toggleSkipDay, treadmillSuggestion } from "@/lib/actions";
+import { PAIRS_COOKIE, readPairs } from "@/lib/pairs";
 import { BAR_COOKIE, describePlates, readBar } from "@/lib/plates";
 import { DAY_NAMES, effectiveDayKey, isoLocal, mondayIndex, mondayOf, startOfToday, weekPlan } from "@/lib/schedule";
 import { getActiveContext, pickedDay } from "@/lib/program-state";
@@ -56,6 +57,7 @@ export default async function TodayPage() {
     pickedDay(todayISO),
   ]);
   const bar = readBar(jar.get(BAR_COOKIE)?.value);
+  const pairs = readPairs(jar.get(PAIRS_COOKIE)?.value, program.id);
   const skipped = new Set(skippedRows.map((r) => isoLocal(r.date)));
   const skippedToday = skipped.has(todayISO);
   const week = weekPlan(now, skipped, program);
@@ -168,7 +170,7 @@ export default async function TodayPage() {
                   <p className="leading-snug font-medium">{s.name}</p>
                   <p className="text-sm text-muted-foreground">
                     {s.sets} × {fmtReps(s.targetReps)}
-                    {s.superset && `, superset ${s.superset}`}
+                    {pairs && s.superset && `, superset ${s.superset}`}
                   </p>
                   <p className="num mt-1 text-2xl leading-none">
                     {goal(s)}

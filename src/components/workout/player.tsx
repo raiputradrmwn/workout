@@ -3,7 +3,7 @@
 import { Button } from "@/components/ui/button";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Check, ChevronLeft, ChevronRight, CloudOff, List, Minus, Plus, Repeat2, Trash2, Trophy, X } from "lucide-react";
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, CloudOff, List, Minus, Plus, Repeat2, Trash2, Trophy, X } from "lucide-react";
 import { toast } from "sonner";
 import { Barbell } from "@/components/barbell";
 import { BodyMap, MuscleTile } from "@/components/body-map";
@@ -24,6 +24,7 @@ import {
   swapExercise,
 } from "@/lib/actions";
 import { primeAudio } from "@/lib/audio";
+import { PAIRS_COOKIE } from "@/lib/pairs";
 import { BAR_COOKIE, BARS, describePlates } from "@/lib/plates";
 import { fmtReps } from "@/lib/programs";
 import { e1rm, parseNum, type PerfSet } from "@/lib/progression";
@@ -132,6 +133,7 @@ export function WorkoutPlayer({
   finishedAt,
   initialSlots,
   initialBar,
+  initialPairs,
   deload,
   editing = false,
 }: {
@@ -142,6 +144,8 @@ export function WorkoutPlayer({
   finishedAt: string | null;
   initialSlots: Slot[];
   initialBar: number;
+  /** Alternate between paired exercises instead of finishing one first. */
+  initialPairs: boolean;
   deload: boolean;
   /** Opened from history to correct an old session. */
   editing?: boolean;
@@ -152,6 +156,7 @@ export function WorkoutPlayer({
   const [cells, setCells] = useState<Record<string, Cell>>({});
   const queue = useSetQueue(sessionId);
   const [bar, setBar] = useState(initialBar);
+  const [pairs, setPairs] = useState(initialPairs);
   const [rest, setRestState] = useState<Rest | null>(null);
   const [sheet, setSheet] = useState<"list" | "swap" | "add" | "remove" | null>(null);
   const [busy, setBusy] = useState(false);
@@ -247,7 +252,7 @@ export function WorkoutPlayer({
   }
 
   /** Neighbouring exercises that share a superset letter. */
-  function groupOf(i: number): number[] {
+  function pairOf(i: number): number[] {
     const letter = slots[i]?.superset;
     if (!letter) return [i];
     let a = i;
@@ -256,6 +261,8 @@ export function WorkoutPlayer({
     while (slots[b + 1]?.superset === letter) b++;
     return Array.from({ length: b - a + 1 }, (_, k) => a + k);
   }
+  /** What a logged set rotates through: the pair when supersets are on, otherwise just this exercise. */
+  const groupOf = (i: number) => (pairs ? pairOf(i) : [i]);
 
   function logSet() {
     if (!slot) return;
@@ -402,11 +409,17 @@ export function WorkoutPlayer({
     document.cookie = `${BAR_COOKIE}=${kg}; path=/; max-age=63072000; samesite=lax`;
   }
 
+  function pickPairs(on: boolean) {
+    setPairs(on);
+    document.cookie = `${PAIRS_COOKIE}=${on ? "on" : "off"}; path=/; max-age=63072000; samesite=lax`;
+  }
+
   const inWorkout = new Set(slots.filter((s) => s.kind !== "logged").map((s) => s.name));
   const current = slot ? cell(slot, setNo) : null;
   const weightNum = current ? parseNum(current.weight) : null;
   const ready = !!current && parseNum(current.reps) != null && (!slot?.weighted || weightNum != null);
   const group = slot ? groupOf(step) : [];
+  const partners = slot ? pairOf(step).filter((i) => i !== step) : [];
   const allDoneHere = firstOpen === undefined;
   const nextStep = slots.findIndex((s, i) => i > step && doneIn(s) < s.sets);
 
@@ -457,7 +470,7 @@ export function WorkoutPlayer({
                     <span className="block truncate font-medium">{s.name}</span>
                     <span className="block text-sm text-muted-foreground">
                       {s.sets} × {fmtReps(s.targetReps)}
-                      {s.superset ? `, superset ${s.superset}` : ""}
+                      {pairs && s.superset ? `, superset ${s.superset}` : ""}
                     </span>
                   </span>
                   {d === s.sets ? (
@@ -655,6 +668,12 @@ export function WorkoutPlayer({
                 </p>
               )}
               <div className="mt-6 flex flex-wrap gap-2">
+                {partners.length > 0 && (
+                  <Button type="button" onClick={() => pickPairs(!pairs)} variant="secondary" size="tap" className="h-auto min-h-11 max-w-full py-2 text-left whitespace-normal">
+                    <ArrowLeftRight className="size-[18px]" strokeWidth={1.75} />
+                    {pairs ? "Do one exercise at a time" : partners.length > 1 ? "Do as a circuit" : `Superset with ${slots[partners[0]].name}`}
+                  </Button>
+                )}
                 {slot.kind !== "logged" && slot.sets > 1 && (
                   <Button
                     type="button"

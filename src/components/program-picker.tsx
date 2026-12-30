@@ -127,7 +127,7 @@ export function ProgramPicker({
                         <span className="block truncate text-sm font-medium">{nameIn(d.key, name)}</span>
                         <span className="block text-sm text-muted-foreground">
                           {sets} × {fmtReps(reps)}
-                          {ss && `, superset ${ss}`}
+                          {ss && p.id === "hybrid" && `, superset ${ss}`}
                           {nameIn(d.key, name) !== name && `, instead of ${name}`}
                         </span>
                       </span>
