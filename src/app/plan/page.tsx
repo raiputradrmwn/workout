@@ -3,6 +3,8 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { BlockPlanner } from "@/components/block-planner";
 import { PageHeader } from "@/components/page-header";
+import { cookies } from "next/headers";
+import { PAIRS_COOKIE, readPairs } from "@/lib/pairs";
 import { ProgramPicker } from "@/components/program-picker";
 import { ShiftPlanner } from "@/components/shift-planner";
 import { db } from "@/lib/db";
@@ -25,6 +27,7 @@ export default async function PlanPage() {
   const todayIdx = mondayIndex(now);
   const ctx = await getActiveContext(now);
   const program = ctx.program;
+  const pairs = readPairs((await cookies()).get(PAIRS_COOKIE)?.value, program.id);
   const weekStart = mondayOf(now);
   const weekEnd = new Date(weekStart.getTime() + 7 * 86400000);
   const [days, skippedRows, sessions, swaps, dayExercises, shifts] = await Promise.all([
@@ -154,7 +157,7 @@ export default async function PlanPage() {
                   <div className="px-5 pb-5 pl-[5.625rem]">
                     <ul className="space-y-2 text-sm">
                       {day.exercises.map((de) => {
-                        const ss = supersetOf(day.key, de.order, de.exercise.name);
+                        const ss = pairs && supersetOf(day.key, de.order, de.exercise.name);
                         return (
                           <li key={de.id} className="flex justify-between gap-4">
                             <span className="min-w-0">

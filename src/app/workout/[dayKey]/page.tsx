@@ -3,9 +3,10 @@ import { notFound } from "next/navigation";
 import { WorkoutPlayer } from "@/components/workout/player";
 import { db } from "@/lib/db";
 import { getOrCreateSession } from "@/lib/actions";
+import { PAIRS_COOKIE, readPairs } from "@/lib/pairs";
 import { BAR_COOKIE, readBar } from "@/lib/plates";
 import { ensureProgramDays } from "@/lib/program-state";
-import { PROGRAMS } from "@/lib/programs";
+import { programForDay, PROGRAMS } from "@/lib/programs";
 import { buildSessionView } from "@/lib/session-view";
 
 export const dynamic = "force-dynamic";
@@ -19,6 +20,7 @@ export default async function WorkoutPage({ params }: PageProps<"/workout/[dayKe
 
   const view = await buildSessionView(await getOrCreateSession(dayKey));
   if (!view) notFound();
+  const jar = await cookies();
   return (
     <WorkoutPlayer
       key={view.session.id}
@@ -28,7 +30,8 @@ export default async function WorkoutPage({ params }: PageProps<"/workout/[dayKe
       startedAt={view.session.date.toISOString()}
       finishedAt={view.session.finishedAt?.toISOString() ?? null}
       initialSlots={view.slots}
-      initialBar={readBar((await cookies()).get(BAR_COOKIE)?.value)}
+      initialBar={readBar(jar.get(BAR_COOKIE)?.value)}
+      initialPairs={readPairs(jar.get(PAIRS_COOKIE)?.value, programForDay(view.day.key)?.id)}
       deload={view.deload}
     />
   );
